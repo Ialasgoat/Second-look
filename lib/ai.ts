@@ -107,55 +107,104 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(60_000),
     });
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError")
+      throw new AiError("The AI took too long to answer. Try again. Labels that already came back are kept.");
     throw new AiError("Couldn't reach the AI service. Check your internet connection and try again.");
   }
 }
 
-async function ask(prompt: string): Promise<string> {
+/** Used only when the main Gemini model is busy or out of free requests. */
+const GEMINI_BACKUP = "gemini-3.5-flash-lite";
+
+const wait = (seconds: number) => new Promise((ok) => setTimeout(ok, seconds * 1000));
+
+/** Returns the reply and the model that really wrote it. */
+async function ask(prompt: string): Promise<{ text: string; model: string }> {
   const p = provider();
   if (!p) throw new AiError("No AI key found. Add one to .env.local, then restart the app.");
 
-  const send = (withSchema: boolean) =>
+  // Level 2: schema and light thinking. Level 1: no schema. Level 0: plain request.
+  const send = (model: string, level: 0 | 1 | 2) =>
     p.name === "Claude"
       ? post(
           "https://api.anthropic.com/v1/messages",
           { authorization: `Bearer ${process.env.ANTHROPIC_API_KEY}`, "anthropic-version": "2026-10-21" },
           {
-            model: p.model,
+            model,
             max_tokens: 8000,
             system: RULES,
             messages: [{ role: "user", content: prompt }],
-            ...(withSchema && { output_config: { format: { type: "json_schema", schema: SCHEMA } } }),
+            ...(level === 2 && { output_config: { format: { type: "json_schema", schema: SCHEMA } } }),
           },
         )
       : post(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(p.model)}:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
           { "x-goog-api-key": process.env.GEMINI_API_KEY! },
           {
             systemInstruction: { parts: [{ text: RULES }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            ...(withSchema && {
-              generationConfig: { responseFormat: { text: { mimeType: "application/json", schema: SCHEMA } } },
+            ...(level > 0 && {
+              generationConfig: {
+                // These are short, simple decisions, so a low setting keeps the wait down.
+                thinkingConfig: { thinkingLevel: "low" },
+                ...(level === 2 && { responseFormat: { text: { mimeType: "application/json", schema: SCHEMA } } }),
+              },
             }),
           },
         );
 
-  let res = await send(true);
-  // Some models don't take a schema. The prompt also describes the format, so try once without it.
-  if (res.status === 400) res = await send(false);
-  if (!res.ok) {
-    const detail = await res.json().then((j) => j?.error?.message, () => "");
-    if (res.status === 401 || res.status === 403) throw new AiError(`${p.name} didn't accept the key in .env.local.`);
-    if (res.status === 429) throw new AiError(`${p.name} is limiting requests on this key. Wait a minute and try again.`);
-    throw new AiError(`${p.name} returned an error (${res.status}). ${String(detail ?? "").slice(0, 200)}`.trim());
+  /** Waits out short limits and busy spells. A used-up daily limit won't clear, so it stops there. */
+  const attempt = async (model: string) => {
+    const started = Date.now();
+    const pauses = [5, 15];
+    let level: 0 | 1 | 2 = 2;
+    for (;;) {
+      const res = await send(model, level);
+      console.log(`AI request: ${model}, status ${res.status}, ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      if (res.ok) return { res, error: "" };
+      const body = await res.text().catch(() => "");
+      // Some models refuse a setting. The prompt also describes the format, so step down to a plainer request.
+      if (res.status === 400 && level > 0) {
+        level = (level - 1) as 0 | 1;
+        continue;
+      }
+      const daily = res.status === 429 && /per ?day/i.test(body);
+      if ((res.status === 429 || res.status === 503) && !daily && pauses.length) {
+        await wait(pauses.shift()!);
+        continue;
+      }
+      return { res, error: explain(p.name, res.status, body, daily) };
+    }
+  };
+
+  let model = p.model;
+  let { res, error } = await attempt(model);
+  if (p.name === "Gemini" && model !== GEMINI_BACKUP && (res.status === 429 || res.status === 503)) {
+    console.log(`${error} Using ${GEMINI_BACKUP} instead.`);
+    const second = await attempt(GEMINI_BACKUP);
+    if (second.res.ok) ({ res, error } = second), (model = GEMINI_BACKUP);
   }
+  if (error) throw new AiError(error);
+
   const json = await res.json();
   const parts: { type?: string; text?: string; thought?: boolean }[] =
     p.name === "Claude" ? json.content ?? [] : json.candidates?.[0]?.content?.parts ?? [];
-  return parts.filter((x) => typeof x.text === "string" && !x.thought).map((x) => x.text).join("");
+  return { text: parts.filter((x) => typeof x.text === "string" && !x.thought).map((x) => x.text).join(""), model };
+}
+
+function explain(name: string, status: number, body: string, daily: boolean): string {
+  if (status === 401 || status === 403) return `${name} didn't accept the key in .env.local.`;
+  if (daily) return `This key has used its free ${name} requests for today.`;
+  if (status === 429) return `${name} is limiting requests on this key. Wait a few minutes and try again.`;
+  if (status === 503) return `${name} is busy right now. Wait a few minutes and try again.`;
+  let detail = "";
+  try {
+    detail = String(JSON.parse(body).error.message).slice(0, 200);
+  } catch {}
+  return `${name} returned an error (${status}). ${detail}`.trim();
 }
 
 export function parseAnswers(raw: string): Answer[] {
@@ -183,12 +232,12 @@ const FORMAT =
   'Answer with JSON only: {"items":[{"id":1,"quote":"","reason":"","label":"","sure":true,"next_step":""}]}, one entry per item.';
 
 async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: string }) {
-  const model = provider()?.model ?? "";
-  const first = parseAnswers(await ask(`${FORMAT}\n\nItems:\n${JSON.stringify(items.map((i) => describe(i, dates)), null, 1)}`));
+  const reply = await ask(`${FORMAT}\n\nItems:\n${JSON.stringify(items.map((i) => describe(i, dates)), null, 1)}`);
+  const first = parseAnswers(reply.text);
   const done = new Map<number, Suggestion>();
   const redo: { item: AiItem; problems: string[] }[] = [];
 
-  const accept = (a: Answer, item: AiItem, problems: string[], retried: boolean) =>
+  const accept = (a: Answer, item: AiItem, problems: string[], retried: boolean, model = reply.model) =>
     done.set(item.id, {
       label: a.label as Label,
       reason: a.reason.trim(),
@@ -209,19 +258,18 @@ async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: str
   }
 
   if (redo.length) {
-    const again = parseAnswers(
-      await ask(
+    const second = await ask(
         `${FORMAT}\n\nYour last answer for these items failed a check. Fix the problem listed.\n${JSON.stringify(
           redo.map((r) => ({ ...describe(r.item, dates), failed_check: r.problems })),
           null,
           1,
         )}`,
-      ),
     );
+    const again = parseAnswers(second.text);
     for (const { item, problems } of redo) {
       const a = again.find((x) => x.id === item.id) ?? first.find((x) => x.id === item.id);
       if (!a) continue; // still no answer: the item stays unlabelled for the manager
-      accept(a, item, again.includes(a) ? problemsWith(a, item) : problems, true);
+      accept(a, item, again.includes(a) ? problemsWith(a, item) : problems, true, again.includes(a) ? second.model : reply.model);
     }
   }
   return done;

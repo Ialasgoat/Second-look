@@ -11,6 +11,8 @@ You need [Node.js](https://nodejs.org) 22.18 or newer and one AI key (Claude or 
 3. Run `npm run app`
 4. Open http://localhost:3000
 
+On Windows, `start-app.bat` does step 3 with a double-click.
+
 To use a real phone, connect it to the same Wi-Fi and open the "Network" address shown in the terminal. There's no sign-in, so use a network you trust. A narrow browser window also works.
 
 ## Use it
@@ -40,11 +42,13 @@ If a rating is missing, the tool says the item can't be compared and gives no la
 - Code rejects answers that say nothing changed when the rating dropped, or that mention money or legal matters.
 - A rejected answer gets one retry. If it fails again, the manager is told why and chooses the label.
 - "Accept" only covers suggestions the AI is sure about and that passed every check.
+- If the main Gemini model is busy or out of free requests, a lighter one answers instead. The AI check names the model that was really used.
 - Changing a move-out entry clears its old suggestion and decision.
 
 ## What's made up and what doesn't work yet
 
 - The apartment, tenant, results and ten test items are made up.
+- The "before" photos are real and were taken at home. The "after" photos are the same shots, edited to show damage that matches the sample notes. The floor is tile, standing in for laminate.
 - "Fill the rest from the Excel file" is a demo shortcut. It copies the Move-out tab into items nobody has entered.
 - The AI reads notes, ratings and ages. It doesn't look at photos.
 - It handles one apartment at a time, and has no sign-in or offline mode.

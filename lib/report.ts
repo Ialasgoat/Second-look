@@ -30,7 +30,8 @@ export function reportHtml(s: Inspection, photo: (name: string) => string | null
 
   // Show the AI's wording only when the manager kept its label.
   const kept = (i: Item) => !!i.ai && !i.ai.problems.length && i.decision?.label === i.ai.label;
-  const step = (i: Item) => (kept(i) ? i.ai!.nextStep : "");
+  /** The manager's own note replaces the AI's next step in the to-do lists. */
+  const step = (i: Item) => i.decision?.note || (kept(i) ? i.ai!.nextStep : "");
 
   const unsafe = s.items.filter(isUnsafe);
   const upkeep = labelled("maintenance")

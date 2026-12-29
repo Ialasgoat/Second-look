@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { provider, suggestLabels } from "@/lib/ai";
+import { suggestLabels } from "@/lib/ai";
 import { UserError, guard } from "@/lib/http";
 import { CASES, grade, type Scorecard } from "@/lib/scorecard";
 import { REPORTS } from "@/lib/store";
@@ -22,7 +22,7 @@ export const POST = () =>
     if (error && results.size < CASES.length) throw new UserError(error);
     const scorecard: Scorecard = {
       ranAt: new Date().toISOString(),
-      model: provider()?.model ?? "",
+      model: [...new Set([...results.values()].map((x) => x.model))].join(" and "),
       results: CASES.map((c) => grade(c, results.get(c.id))),
     };
     await fs.mkdir(REPORTS, { recursive: true });
