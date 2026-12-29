@@ -1,0 +1,86 @@
+{
+  "ranAt": "2026-12-29T21:10:44.837Z",
+  "model": "gemini-flash-latest",
+  "results": [
+    {
+      "id": 1,
+      "got": "wear",
+      "sure": true,
+      "reason": "The carpet shows normal flattening along the main walking path from everyday foot traffic.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 2,
+      "got": "damage",
+      "sure": true,
+      "reason": "Marker drawings on the wall exceed normal everyday use.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 3,
+      "got": "maintenance",
+      "sure": true,
+      "reason": "The furnace is malfunctioning and requires service to restore heat.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 4,
+      "got": "wear",
+      "sure": true,
+      "reason": "The fabric has naturally discolored over years of sun exposure.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 5,
+      "got": "damage",
+      "sure": true,
+      "reason": "A burn mark on the vanity edge is sudden damage rather than normal use.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 6,
+      "got": "none",
+      "sure": true,
+      "reason": "The condition of the window frame is unchanged since move-in.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 7,
+      "got": "damage",
+      "sure": true,
+      "reason": "The oven door broke from an accidental impact.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 8,
+      "got": "maintenance",
+      "sure": true,
+      "reason": "A leaking pipe is a plumbing issue that requires maintenance.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 9,
+      "got": "damage",
+      "sure": false,
+      "reason": "The origin of the mark is unclear and could be moisture or a stain.",
+      "problems": [],
+      "pass": true
+    },
+    {
+      "id": 10,
+      "got": "maintenance",
+      "sure": true,
+      "reason": "A door slipped off its track needs basic maintenance to reset properly.",
+      "problems": [],
+      "pass": false
+    }
+  ]
+}

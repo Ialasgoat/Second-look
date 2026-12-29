@@ -1,0 +1,114 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { send, useInspection } from "@/components/client";
+import { ErrorBar, NoRecord, Photo, PhotoButton, Rating } from "@/components/ui";
+import { byRoom, compare } from "@/lib/compare";
+import { RATING_TEXT, type Item } from "@/lib/types";
+
+const isDone = (i: Item) => compare(i) !== "not_entered";
+
+export default function Walk() {
+  const { inspection: s, ready, error, busy, act, uploadPhoto } = useInspection();
+  const [room, setRoom] = useState<string | null>(null);
+  useEffect(() => { window.scrollTo(0, 0); }, [room]);
+
+  if (!ready) return <main className="phone" />;
+  if (!s) return <NoRecord />;
+  const rooms = byRoom(s.items);
+  const done = s.items.filter(isDone).length;
+
+  if (room === null || !rooms.some(([r]) => r === room))
+    return (
+      <main className="phone">
+        <h1>Move-out</h1>
+        <p className="soft">{s.unit && `Apartment ${s.unit}. `}{done} of {s.items.length} items done.</p>
+        <progress value={done} max={s.items.length} aria-label="Items done" />
+        <ErrorBar text={error} />
+        <ul className="rooms">
+          {rooms.map(([r, items]) => {
+            const n = items.filter(isDone).length;
+            return (
+              <li key={r}>
+                <button onClick={() => setRoom(r)}>
+                  <span>{r}</span>
+                  <span className={n === items.length ? "ok" : "soft"}>{n === items.length ? "Done" : `${n} of ${items.length}`}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {done === s.items.length ? (
+          <Link className="btn wide" href="/review">Review what changed</Link>
+        ) : (
+          s.sheetMoveOut.length > 0 && (
+            <div className="demo">
+              <button className="btn quiet wide" disabled={busy === "fill"} onClick={() => act("fill", "/api/fill", send("POST"))}>
+                Fill the rest from the Excel file
+              </button>
+              <p className="soft">For demos. Only fills items you haven't entered.</p>
+            </div>
+          )
+        )}
+      </main>
+    );
+
+  const at = rooms.findIndex(([r]) => r === room);
+  const next = rooms[at + 1]?.[0] ?? null;
+  return (
+    <main className="phone">
+      <button className="back" onClick={() => setRoom(null)}>All rooms</button>
+      <h1>{room}</h1>
+      {rooms[at][1].map((i) => (
+        <Entry
+          key={i.id}
+          item={i}
+          photoBusy={busy === `photo-${i.id}-out`}
+          save={(out) => act(`item-${i.id}`, `/api/items/${i.id}`, send("PATCH", { out }))}
+          onFile={(f) => uploadPhoto(i.id, "out", f)}
+        />
+      ))}
+      <div className="bottom">
+        <ErrorBar text={error} />
+        <button className="btn wide" onClick={() => setRoom(next)}>{next ? `Next: ${next}` : "Finish"}</button>
+      </div>
+    </main>
+  );
+}
+
+function Entry({ item: i, save, onFile, photoBusy }: {
+  item: Item;
+  save: (out: { rating?: number | null; notChecked?: boolean; note?: string }) => Promise<boolean>;
+  onFile: (f: File) => void;
+  photoBusy: boolean;
+}) {
+  const [note, setNote] = useState(i.out.note);
+  useEffect(() => setNote(i.out.note), [i.out.note]);
+  return (
+    <section className={`entry${isDone(i) ? " done" : ""}`} aria-label={i.check}>
+      <h2>{i.check}</h2>
+      <p className="was">At move-in: <Rating n={i.in.rating} />{i.in.note && <span> {i.in.note}</span>}</p>
+
+      <div className="scale" role="group" aria-label={`${i.check} rating now`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} className={`r${n}`} aria-pressed={i.out.rating === n} onClick={() => save({ rating: n, note })}>
+            <b>{n}</b>{RATING_TEXT[n]}
+          </button>
+        ))}
+      </div>
+      <button className="skip" aria-pressed={i.out.notChecked} onClick={() => save({ notChecked: !i.out.notChecked, note })}>Couldn't check it</button>
+
+      <label className="field">
+        {i.out.notChecked ? "Why not?" : "What do you see now?"}
+        <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== i.out.note && save({ note })} />
+      </label>
+
+      <div className="pair">
+        <figure><Photo name={i.in.photo} alt="Move-in photo" /><figcaption>Move-in</figcaption></figure>
+        <figure><Photo name={i.out.photo} alt="Move-out photo" /><figcaption>Now</figcaption></figure>
+      </div>
+      {i.in.photo && !i.out.photo && <p className="soft">Stand in the same spot as the move-in photo.</p>}
+      <PhotoButton busy={photoBusy} onFile={onFile}>{i.out.photo ? "Retake photo" : "Add photo"}</PhotoButton>
+    </section>
+  );
+}
