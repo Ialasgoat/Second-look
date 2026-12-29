@@ -75,7 +75,7 @@ export default function Review() {
         </section>
       )}
       {of("better").length > 0 && <section><h2>Got better</h2>{of("better").map((i) => <article className="card" key={i.id}><CardHead item={i} /><Notes item={i} s={s} /></article>)}</section>}
-      {of("same").length > 0 && <section><h2>No change</h2><p>{of("same").map((i) => `${i.check} (${i.room.toLowerCase()})`).join(", ")}</p></section>}
+      {of("same").length > 0 && <section><h2>No change</h2><p className="rest">{of("same").map((i) => `${i.check} (${i.room.toLowerCase()})`).join(", ")}</p></section>}
     </main>
   );
 }
@@ -125,28 +125,32 @@ function Card({ item: i, s, decide }: { item: Item; s: Inspection; decide: (i: I
   const overruled = !!i.ai && !!chosen && chosen !== i.ai.label;
   return (
     <article className={`card${chosen ? " decided" : ""}`}>
-      <CardHead item={i} />
-      <Notes item={i} s={s} />
-      {i.ai && (
-        <div className="ai">
-          {failed ? (
-            <p><span className="flag bad">Failed a check</span> {i.ai.problems.join(". ")}. Decide this one yourself.</p>
-          ) : (
-            <>
-              <p>{!i.ai.sure && <span className="flag">Not sure</span>} <b>AI suggests {LABEL_TEXT[i.ai.label].toLowerCase()}.</b> {i.ai.reason}</p>
-              {i.ai.nextStep && <p className="soft">Next step: {i.ai.nextStep}</p>}
-            </>
-          )}
-          {i.ai.retried && !failed && <p className="soft">The first answer failed a check, so the AI had to redo it.</p>}
-        </div>
-      )}
-      <div className="choose" role="group" aria-label={`Label for ${i.check}`}>
-        {allowedLabels(compare(i)).filter(() => needsAi(compare(i))).map((l) => (
-          <button key={l} className={l} aria-pressed={chosen === l} onClick={() => decide(i, l)}>{LABEL_TEXT[l]}</button>
-        ))}
+      <div className="facts">
+        <CardHead item={i} />
+        <Notes item={i} s={s} />
       </div>
-      {chosen && <p className="soft">{overruled ? `You changed this from ${LABEL_TEXT[i.ai!.label].toLowerCase()}.` : i.ai && !failed ? "You agreed with the AI." : "You chose this label."}</p>}
-      {chosen && <NoteField item={i} save={(n) => decide(i, chosen, n)} />}
+      <div className="verdict">
+        {i.ai && (
+          <div className="ai">
+            {failed ? (
+              <p><span className="flag bad">Failed a check</span> {i.ai.problems.join(". ")}. Decide this one yourself.</p>
+            ) : (
+              <>
+                <p>{!i.ai.sure && <span className="flag">Not sure</span>} <b>AI suggests {LABEL_TEXT[i.ai.label].toLowerCase()}.</b> {i.ai.reason}</p>
+                {i.ai.nextStep && <p className="soft">Next step: {i.ai.nextStep}</p>}
+              </>
+            )}
+            {i.ai.retried && !failed && <p className="soft">The first answer failed a check, so the AI had to redo it.</p>}
+          </div>
+        )}
+        <div className="choose" role="group" aria-label={`Label for ${i.check}`}>
+          {allowedLabels(compare(i)).filter(() => needsAi(compare(i))).map((l) => (
+            <button key={l} className={l} aria-pressed={chosen === l} onClick={() => decide(i, l)}>{LABEL_TEXT[l]}</button>
+          ))}
+        </div>
+        {chosen && <p className="soft">{overruled ? `You changed this from ${LABEL_TEXT[i.ai!.label].toLowerCase()}.` : i.ai && !failed ? "You agreed with the AI." : "You chose this label."}</p>}
+        {chosen && <NoteField item={i} save={(n) => decide(i, chosen, n)} />}
+      </div>
     </article>
   );
 }

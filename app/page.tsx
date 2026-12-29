@@ -50,7 +50,7 @@ export default function MoveIn() {
       </div>
       <ErrorBar text={error} />
       {byRoom(s.items).map(([room, items]) => (
-        <section key={room}>
+        <section key={room} className="room">
           <h2>{room}</h2>
           <ul className="list">
             {items.map((i) => (
