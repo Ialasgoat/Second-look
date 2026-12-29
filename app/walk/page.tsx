@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { send, useInspection } from "@/components/client";
-import { ErrorBar, NoRecord, Photo, PhotoButton, Rating } from "@/components/ui";
+import { ErrorBar, NoRecord, Photo, PhotoButton, Rating, smoothly } from "@/components/ui";
 import { byRoom, compare } from "@/lib/compare";
 import { RATING_TEXT, type Item } from "@/lib/types";
 
@@ -11,7 +11,8 @@ const isDone = (i: Item) => compare(i) !== "not_entered";
 export default function Walk() {
   const { inspection: s, ready, error, busy, act, uploadPhoto } = useInspection();
   const [room, setRoom] = useState<string | null>(null);
-  useEffect(() => { window.scrollTo(0, 0); }, [room]);
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [room]);
+  const enter = (r: string | null) => smoothly(() => setRoom(r));
 
   if (!ready) return <main className="phone" />;
   if (!s) return <NoRecord />;
@@ -34,7 +35,7 @@ export default function Walk() {
             const n = items.filter(isDone).length;
             return (
               <li key={r}>
-                <button onClick={() => setRoom(r)}>
+                <button onClick={() => enter(r)}>
                   <span>{r}</span>
                   <span className={n === items.length ? "ok" : "soft"}>{n === items.length ? "Done" : `${n} of ${items.length}`}</span>
                 </button>
@@ -61,7 +62,7 @@ export default function Walk() {
   const next = rooms[at + 1]?.[0] ?? null;
   return (
     <main className="phone">
-      <button className="back" onClick={() => setRoom(null)}>All rooms</button>
+      <button className="back" onClick={() => enter(null)}>All rooms</button>
       <h1>{room}</h1>
       {rooms[at][1].map((i) => (
         <Entry
@@ -74,7 +75,7 @@ export default function Walk() {
       ))}
       <div className="bottom">
         <ErrorBar text={error} />
-        <button className="btn wide" onClick={() => setRoom(next)}>{next ? `Next: ${next}` : "Finish"}</button>
+        <button className="btn wide" onClick={() => enter(next)}>{next ? `Next: ${next}` : "Finish"}</button>
       </div>
     </main>
   );

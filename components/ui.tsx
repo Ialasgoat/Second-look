@@ -12,6 +12,74 @@ const STEPS = [
   ["/ai-check", "AI check"],
 ] as const;
 
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let turn = 0;
+
+/** A lifeless copy of what's on screen, laid exactly over it. */
+function copyOfPage(main: HTMLElement) {
+  const at = main.getBoundingClientRect();
+  const copy = main.cloneNode(true) as HTMLElement;
+  // Drop what's off screen, so the copy stays light on long pages.
+  const real = main.querySelectorAll<HTMLElement>(".card, .list li, .entry, .room");
+  const fake = copy.querySelectorAll<HTMLElement>(".card, .list li, .entry, .room");
+  real.forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom > -100 && r.top < innerHeight + 100) return;
+    fake[i].style.height = `${r.height}px`;
+    fake[i].replaceChildren();
+  });
+  // Copies lose typed text and embedded pages, so carry those across.
+  const typed = copy.querySelectorAll("textarea");
+  main.querySelectorAll("textarea").forEach((t, i) => { if (typed[i]) typed[i].value = t.value; });
+  const frame = main.querySelector<HTMLIFrameElement>("iframe");
+  const page = frame?.contentDocument;
+  if (frame && page) {
+    const box = document.createElement("div");
+    box.className = frame.className;
+    box.style.cssText = `height:${frame.offsetHeight}px;overflow:hidden`;
+    box.attachShadow({ mode: "open" }).append(...[...page.querySelectorAll("style"), page.body].map((n) => document.importNode(n, true)));
+    copy.querySelector("iframe")?.replaceWith(box);
+  }
+  copy.style.cssText = `position:absolute;top:${at.top}px;left:${at.left}px;width:${at.width}px;margin:0`;
+  const ghost = document.createElement("div");
+  ghost.className = "ghost";
+  ghost.inert = true;
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.append(copy);
+  return ghost;
+}
+
+/**
+ * Makes a change with one soft fade. A copy of the old view covers the page until `ready` says the new
+ * one is complete, then dissolves, so nothing flashes, resizes or slides.
+ */
+export async function smoothly(change: () => void, ready: () => boolean = () => true) {
+  const main = document.querySelector<HTMLElement>("main");
+  if (still() || !main) return change();
+  const mine = ++turn;
+  const old = [...document.querySelectorAll(".ghost")];
+  // On a quick second tap the page may still be empty. Keep the copy that's already up.
+  if (main.childElementCount || !old.length) {
+    document.body.append(copyOfPage(main));
+    old.forEach((g) => g.remove());
+  } else old.forEach((g) => g.getAnimations().forEach((x) => x.cancel()));
+  change();
+
+  const wait = async (ok: () => boolean, ms: number) => {
+    const end = performance.now() + ms;
+    while (!ok() && mine === turn && performance.now() < end) await new Promise(requestAnimationFrame);
+  };
+  const seen = (i: HTMLImageElement) => i.complete || i.getBoundingClientRect().top > innerHeight;
+  await new Promise(requestAnimationFrame);
+  await wait(ready, 3000);
+  await wait(() => [...document.querySelectorAll<HTMLImageElement>("main:not(.ghost main) img")].every(seen), 250);
+  // Let the new page paint once underneath before the copy starts to clear.
+  await new Promise(requestAnimationFrame);
+  if (mine !== turn) return;
+  for (const g of document.querySelectorAll(".ghost"))
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished.then(() => g.remove(), () => {});
+}
+
 /** Tabs with a glass bubble. Tap a tab and it flows across, or press and drag it along and let go. */
 export function Nav() {
   const path = usePathname();
@@ -34,13 +102,42 @@ export function Nav() {
     const left = link.offsetLeft, right = box.clientWidth - left - link.offsetWidth;
     const from = parseFloat(el.style.left);
     const moved = Number.isFinite(from) && Math.abs(from - left) > 1;
-    el.dataset.way = !glide || !moved ? "none" : left > from ? "right" : "left";
+    // Already there or on its way: leave the glide alone, or it would snap into place.
+    if (Number.isFinite(from) && !moved && el.dataset.way !== "drag" && Math.abs(parseFloat(el.style.right) - right) < 1) return;
+    const dropped = el.dataset.way === "drag";
+    el.dataset.way = !glide || (!moved && !dropped) ? "none" : left > from ? "right" : "left";
     el.style.left = `${left}px`;
     el.style.right = `${right}px`;
     el.dataset.ready = "";
-    if (glide && moved && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      el.animate([{ scale: "1 1" }, { scale: "1.04 1.2", offset: 0.35 }, { scale: ".99 .96", offset: 0.75 }, { scale: "1 1" }], { duration: 560, easing: "ease-out" });
+    if (glide && moved && !dropped && !still())
+      el.animate([{ scale: "1 1" }, { scale: "1.02 1.12" }, { scale: "1 1" }], { duration: 520, easing: "ease-in-out" });
   }, []);
+
+  const go = useCallback((href: string) => smoothly(
+    () => { setOver(null); setAim(href); router.push(href); },
+    () => {
+      const main = document.querySelector("main");
+      const report = main?.querySelector<HTMLElement>("iframe.report");
+      return location.pathname === href && !!main?.childElementCount && (!report || "loaded" in report.dataset);
+    },
+  ), [router]);
+
+  useEffect(() => {
+    // Every link between pages gets the same fade, including the buttons inside pages.
+    const click = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.("a");
+      if (justDragged.current) {
+        justDragged.current = false;
+        if (track.current?.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); return; }
+      }
+      const href = link?.getAttribute("href");
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !STEPS.some(([h]) => h === href)) return;
+      e.preventDefault();
+      if (href !== location.pathname) go(href!);
+    };
+    window.addEventListener("click", click, true);
+    return () => window.removeEventListener("click", click, true);
+  }, [go]);
 
   useEffect(() => setAim(null), [path]);
   useLayoutEffect(() => { if (!press.current?.dragging) settle(aim ?? path, true); }, [aim, path, settle]);
@@ -82,21 +179,19 @@ export function Nav() {
     press.current = null;
     if (!p?.dragging) return;
     justDragged.current = true;
-    setOver(null);
     const href = e.type === "pointerup" ? nearest(e.clientX) : null;
     settle(href ?? path, true);
-    if (href && href !== path) { setAim(href); router.push(href); }
+    if (href && href !== path) go(href);
+    else setOver(null);
   };
 
   return (
     <nav className="nav" aria-label="Steps">
       <strong>Second Look</strong>
-      <div ref={track} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        onClickCapture={(e) => { if (justDragged.current) { e.preventDefault(); e.stopPropagation(); justDragged.current = false; } }}>
+      <div ref={track} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <span ref={bubble} className="bubble" aria-hidden="true" />
         {STEPS.map(([href, name]) => (
-          <Link key={href} href={href} draggable={false} className={on === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}
-            onNavigate={() => { if (href !== path) setAim(href); }}>{name}</Link>
+          <Link key={href} href={href} draggable={false} className={on === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}>{name}</Link>
         ))}
       </div>
     </nav>

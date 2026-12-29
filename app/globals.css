@@ -10,6 +10,7 @@
   --klein-hover: #0f28d6;
   --klein-tint: rgb(31 59 255 / .1);
 
+  --backdrop: linear-gradient(#cfcabd, #dcd8cd 56%, #d6d1c5);
   --ink: var(--graphite);
   --soft: #4b4a46;
   --on-dark: #dcd9d1;
@@ -54,9 +55,10 @@
 
 /* Base */
 * { box-sizing: border-box; }
-html { background: #d6d1c5; }
+/* The scrollbar keeps its space, so pages of different lengths never nudge sideways. */
+html { background: #d6d1c5; overflow-y: scroll; scrollbar-gutter: stable; }
 /* Soft light behind the page, so the glass has something to sit over. */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(#cfcabd, #dcd8cd 56%, #d6d1c5); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--backdrop); }
 body { margin: 0; color: var(--ink); font: 400 var(--t-16); }
 h1 { font: 800 var(--t-32); letter-spacing: -.02em; margin: 0 0 8px; text-wrap: balance; }
 h2 { font: 700 var(--t-32); letter-spacing: -.035em; margin: 72px 0 24px; text-wrap: balance; }
@@ -94,9 +96,9 @@ a { color: var(--ink); text-decoration: underline 2px var(--klein); text-underli
   background: linear-gradient(rgb(255 255 255 / .22), rgb(255 255 255 / .08) 40%, rgb(255 255 255 / .08) 64%, rgb(255 255 255 / .18));
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .72), inset 0 -1px 1px rgb(255 255 255 / .32), inset 8px 0 12px -10px #fff, inset -8px 0 12px -10px rgb(120 140 255 / .9), 0 8px 24px -8px rgb(0 0 0 / .6); }
 .bubble[data-ready] { opacity: 1; }
-.bubble[data-way=right] { transition: right .3s cubic-bezier(.3, .8, .3, 1), left .56s cubic-bezier(.3, 1.2, .4, 1); }
-.bubble[data-way=left] { transition: left .3s cubic-bezier(.3, .8, .3, 1), right .56s cubic-bezier(.3, 1.2, .4, 1); }
-.bubble[data-way=drag] { scale: 1.06 1.2; transition: left .12s ease-out, right .12s ease-out, scale .2s ease-out; }
+.bubble[data-way=right] { transition: right .36s cubic-bezier(.22, 1, .36, 1), left .52s cubic-bezier(.3, .7, .2, 1), scale .36s ease-out; }
+.bubble[data-way=left] { transition: left .36s cubic-bezier(.22, 1, .36, 1), right .52s cubic-bezier(.3, .7, .2, 1), scale .36s ease-out; }
+.bubble[data-way=drag] { scale: 1.04 1.12; transition: left .12s ease-out, right .12s ease-out, scale .2s ease-out; }
 
 /* Page frames */
 .page { max-width: 1008px; margin: auto; padding: 32px 24px 96px; }
@@ -117,9 +119,8 @@ html { scroll-padding-top: 80px; }
   mask: linear-gradient(90deg, transparent, #000 40%); }
 /* While a page loads, keep the dark header in place so switching tabs never flashes. */
 main:empty:not(.plain)::before { content: ""; display: block; height: 320px; margin-top: -32px; border-image: linear-gradient(#141413, var(--graphite) 40%, #2a2a28) fill 0 / 0 / 96px 100vw 0; }
-@keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
-main > :not(.head):not(.undo), .head > div > * { animation: arrive .48s cubic-bezier(.2, .8, .2, 1) backwards; }
-main > :nth-child(n + 3) { animation-delay: .06s; }
+/* Page switch: a copy of the old page dissolves in place, under the tabs, so the bubble glides undisturbed. */
+.ghost { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; background: var(--backdrop); will-change: opacity; }
 .head > div { flex: 1; min-width: 0; padding: 32px; border-radius: var(--r-lg); background: var(--glass-dark); backdrop-filter: var(--blur); box-shadow: var(--glass-dark-edge), var(--shadow-lg); }
 .head p { margin: 0; }
 .head .soft { color: var(--on-dark); max-width: 560px; }
@@ -303,7 +304,7 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
   .nav { position: relative; padding: 8px; }
   .nav strong { min-height: 40px; padding-left: 8px; }
   .nav div { width: 100%; justify-content: space-between; }
-  .nav a { padding: 0 clamp(2px, (100vw - 312px) / 10, 8px); font: 600 var(--t-14); }
+  .nav a { padding: 0 clamp(1px, (100vw - 312px) / 10, 8px); font: 600 var(--t-14); }
   .page { padding: 16px 16px 64px; }
   .head { --glow: .5; }
   .head > div { padding: 24px 16px; }

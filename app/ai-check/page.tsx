@@ -11,8 +11,9 @@ export default function AiCheck() {
   const [card, setCard] = useState<Scorecard | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    call<{ scorecard: Scorecard | null }>("/api/scorecard").then((r) => setCard(r.scorecard), (e) => setError(e.message));
+    call<{ scorecard: Scorecard | null }>("/api/scorecard").then((r) => setCard(r.scorecard), (e) => setError(e.message)).finally(() => setReady(true));
   }, []);
   const run = async () => {
     setBusy(true);
@@ -24,6 +25,8 @@ export default function AiCheck() {
     }
     setBusy(false);
   };
+  // Wait for the saved score, so the heading never changes in front of you.
+  if (!ready) return <main className="page" />;
   const passed = card?.results.filter((r) => r.pass).length ?? 0;
 
   return (

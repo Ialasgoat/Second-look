@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, send } from "@/components/client";
 import { ErrorBar } from "@/components/ui";
+import { foldable } from "./fold";
 
 export default function Report() {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -12,13 +13,32 @@ export default function Report() {
   const [height, setHeight] = useState(900);
 
   useEffect(() => {
-    call<{ html: string; waiting: number }>("/api/report").then(setData, (e) => setError(e.message));
+    call<{ html: string; waiting: number }>("/api/report").then((r) => setData({ ...r, html: foldable(r.html) }), (e) => setError(e.message));
   }, []);
-  useEffect(() => {
-    const fit = () => setHeight(frame.current?.contentDocument?.documentElement.scrollHeight ?? 900);
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
+  const watch = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => watch.current?.disconnect(), []);
+
+  const loaded = (el: HTMLIFrameElement) => {
+    const page = el.contentDocument?.querySelector("main");
+    if (!page) return;
+    // Follow the report's height as sections open and close, and when the screen turns.
+    const fit = () => setHeight(Math.ceil(page.getBoundingClientRect().height));
+    fit();
+    watch.current?.disconnect();
+    watch.current = new ResizeObserver(fit);
+    watch.current.observe(page);
+    el.dataset.loaded = "";
+  };
+
+  /** Paper can't unfold, so print every section and then put them back. */
+  const print = () => {
+    const win = frame.current?.contentWindow;
+    if (!win) return;
+    const shut = [...win.document.querySelectorAll("details")].filter((d) => !d.open);
+    shut.forEach((d) => { d.open = true; });
+    win.addEventListener("afterprint", () => shut.forEach((d) => { d.open = false; }), { once: true });
+    win.print();
+  };
 
   const save = async () => {
     setError("");
@@ -38,14 +58,14 @@ export default function Report() {
           ) : (
             <><p>{saved ? `Saved to ${saved}` : "Every label was chosen by a person."}</p>
               <div className="row"><button className="btn quiet" onClick={save}>Save web page</button>
-                <button className="btn" onClick={() => frame.current?.contentWindow?.print()}>Print or save PDF</button></div></>
+                <button className="btn" onClick={print}>Print or save PDF</button></div></>
           )}
         </div>
       )}
       <ErrorBar text={error} />
       {data && (
         <iframe ref={frame} className="report" title="Finished report" srcDoc={data.html} style={{ height }}
-          onLoad={(e) => setHeight(e.currentTarget.contentDocument?.documentElement.scrollHeight ?? 900)} />
+          onLoad={(e) => loaded(e.currentTarget)} />
       )}
     </main>
   );
