@@ -61,7 +61,7 @@ export default function MoveIn() {
                 </div>
                 <Rating n={i.in.rating} />
                 <div className="thumb">
-                  {i.in.photo && <Photo name={i.in.photo} alt="Move-in photo" />}
+                  {i.in.photo && <Photo name={i.in.photo} alt="Move-in photo" title={i.check} />}
                   <PhotoButton busy={busy === `photo-${i.id}-in`} onFile={(f) => uploadPhoto(i.id, "in", f)}>{i.in.photo ? "Replace" : "Add photo"}</PhotoButton>
                 </div>
               </li>

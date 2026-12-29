@@ -210,6 +210,8 @@ progress::-moz-progress-bar { background: var(--limestone); border-radius: 99px;
 .card:has(.verdict) { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 24px; padding: 8px 8px 8px 24px; }
 .facts { display: flex; flex-direction: column; padding: 16px 0; }
 .facts .notes { flex: 1; grid-template-rows: 1fr auto; }
+/* With no photos, the AI suggestion fills the left side instead of leaving a gap. */
+.facts .ai { margin-top: 8px; background: rgb(27 27 26 / .05); box-shadow: none; }
 .verdict { padding: 16px; border-radius: var(--r); background: rgb(27 27 26 / .05); }
 .rest { padding: 24px; background: var(--glass); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .card:not(.decided):has(.choose) { box-shadow: 0 0 0 2px var(--klein), var(--shadow); }
@@ -246,6 +248,28 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
 .case dd { font-weight: 600; }
 .case .flag { align-self: start; width: 64px; text-align: center; }
 .case .flag { grid-area: 1 / 2; }
+
+/* Undo message */
+.undo { position: fixed; inset: auto 16px 24px; z-index: 20; display: grid; justify-items: center; pointer-events: none; }
+.undo > div { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 8px 8px 24px; border-radius: var(--r-lg); background: rgb(27 27 26 / .92); backdrop-filter: var(--blur); box-shadow: var(--glass-dark-edge), var(--shadow-lg); color: #fff; pointer-events: auto; }
+.undo p { flex: 1; margin: 0 8px 0 0; }
+.undo button, .viewer-top button { min-height: 48px; padding: 0 16px; border: 0; border-radius: var(--r); background: rgb(255 255 255 / .14); color: #fff; font: 700 var(--t-16); cursor: pointer; }
+.undo button:hover, .viewer-top button:hover { background: rgb(255 255 255 / .24); }
+.undo button:first-of-type:not(:last-of-type) { background: #fff; color: var(--ink); }
+.undo :focus-visible, .viewer :focus-visible { outline-color: #fff; }
+
+/* Photo viewer */
+.zoom { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: zoom-in; }
+.zoom svg { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: rgb(27 27 26 / .72); fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.thumb .zoom { width: 128px; }
+.viewer { width: min(1200px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 32px); padding: 16px; border: 0; border-radius: var(--r-lg); background: var(--graphite); color: #fff; overscroll-behavior: contain; }
+.viewer::backdrop { background: rgb(27 27 26 / .72); backdrop-filter: blur(16px); }
+.viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding-left: 8px; font: 700 var(--t-20); }
+.viewer-shots { display: grid; gap: 16px; }
+.viewer figure { margin: 0; }
+.viewer img { display: block; width: 100%; max-height: calc(100dvh - 176px); object-fit: contain; border-radius: var(--r); }
+.viewer figcaption { margin-top: 8px; padding-left: 8px; color: var(--on-dark); font: 500 var(--t-14); }
+@media (min-width: 641px) { .viewer-shots.two { grid-template-columns: 1fr 1fr; } }
 
 /* Report */
 .report { display: block; width: 100%; border: 0; border-radius: var(--r-lg); background: #fff; box-shadow: var(--shadow); }
@@ -286,6 +310,8 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
   .card .rating b { width: 40px; height: 40px; font: 800 var(--t-24); }
   .facts .notes div:nth-child(-n + 2) dd { font: 500 var(--t-16); }
   .notes div { padding: 8px 16px; }
+  .undo > div { width: 100%; padding-left: 16px; }
+  .viewer-shots.two img { max-height: calc((100dvh - 224px) / 2); }
   .notes div:nth-child(-n + 2) { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-transparency: reduce) {

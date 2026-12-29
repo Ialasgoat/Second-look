@@ -88,6 +88,7 @@ function Entry({ item: i, save, onFile, photoBusy }: {
 }) {
   const [note, setNote] = useState(i.out.note);
   useEffect(() => setNote(i.out.note), [i.out.note]);
+  const shots = [{ name: i.in.photo, alt: "Move-in photo" }, { name: i.out.photo, alt: "Move-out photo" }];
   return (
     <section className={`entry${isDone(i) ? " done" : ""}`} aria-label={i.check}>
       <h2>{i.check}</h2>
@@ -108,8 +109,8 @@ function Entry({ item: i, save, onFile, photoBusy }: {
       </label>
 
       <div className="pair">
-        <figure><Photo name={i.in.photo} alt="Move-in photo" /><figcaption>Move-in</figcaption></figure>
-        <figure><Photo name={i.out.photo} alt="Move-out photo" /><figcaption>Now</figcaption></figure>
+        <figure><Photo name={i.in.photo} alt="Move-in photo" title={i.check} beside={shots} /><figcaption>Move-in</figcaption></figure>
+        <figure><Photo name={i.out.photo} alt="Move-out photo" title={i.check} beside={shots} /><figcaption>Now</figcaption></figure>
       </div>
       {i.in.photo && !i.out.photo && <p className="soft">Stand in the same spot as the move-in photo.</p>}
       <PhotoButton busy={photoBusy} onFile={onFile}>{i.out.photo ? "Retake photo" : "Add photo"}</PhotoButton>

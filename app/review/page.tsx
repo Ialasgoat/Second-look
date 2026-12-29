@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { send, useInspection } from "@/components/client";
 import { ErrorBar, NoRecord, Photo, Rating } from "@/components/ui";
 import { ageAtMoveOut, allowedLabels, compare, isConfident, isUnsafe, needsAi, needsDecision, whyNotCompared } from "@/lib/compare";
@@ -8,6 +8,7 @@ import { LABEL_TEXT, type Inspection, type Item, type Label } from "@/lib/types"
 
 export default function Review() {
   const { inspection: s, ai, ready, error, busy, act } = useInspection();
+  const [last, setLast] = useState<Change | null>(null);
   if (!ready) return <main className="page" />;
   if (!s) return <NoRecord />;
 
@@ -19,8 +20,19 @@ export default function Review() {
   const open = s.items.filter(needsDecision);
   const easy = open.filter(isConfident);
   const changedByPerson = s.items.filter((i) => i.ai && i.decision?.label && i.decision.label !== i.ai.label);
-  const decide = (i: Item, label: Label | null, note?: string) =>
-    act(`decide-${i.id}`, `/api/items/${i.id}`, send("PATCH", { decision: { label, note } }));
+  const save = (i: Item, decision: { label: Label | null; note?: string }) =>
+    act(`decide-${i.id}`, `/api/items/${i.id}`, send("PATCH", { decision }));
+  const decide = async (i: Item, label: Label | null, note?: string) => {
+    const from = i.decision?.label ?? null;
+    if ((await save(i, { label, note })) && label !== from) setLast({ id: i.id, from, to: label, undone: false });
+  };
+  // Hide the message if the label has since changed some other way, such as on the phone.
+  const changed = last && s.items.find((i) => i.id === last.id && (i.decision?.label ?? null) === (last.undone ? last.from : last.to));
+  const undo = async () => {
+    if (!last || !changed) return;
+    // Only the label goes back. With no note sent, the server keeps whatever was typed last.
+    if (await save(changed, { label: last.from })) setLast({ ...last, undone: true });
+  };
 
   // Items where the AI is unsure or failed a check come first.
   const attention = (i: Item) => (i.ai && !isConfident(i) ? 0 : 1);
@@ -76,7 +88,29 @@ export default function Review() {
       )}
       {of("better").length > 0 && <section><h2>Got better</h2>{of("better").map((i) => <article className="card" key={i.id}><CardHead item={i} /><Notes item={i} s={s} /></article>)}</section>}
       {of("same").length > 0 && <section><h2>No change</h2><p className="rest">{of("same").map((i) => `${i.check} (${i.room.toLowerCase()})`).join(", ")}</p></section>}
+      <Undo item={changed || null} last={last} undo={undo} close={() => setLast(null)} />
     </main>
+  );
+}
+
+type Change = { id: number; from: Label | null; to: Label | null; undone: boolean };
+
+function Undo({ item, last, undo, close }: { item: Item | null; last: Change | null; undo: () => void; close: () => void }) {
+  const closer = useRef<HTMLButtonElement>(null);
+  const undone = !!item && !!last?.undone;
+  // The Undo button goes away once used, so move the keyboard on to Close.
+  useEffect(() => { if (undone) closer.current?.focus(); }, [undone]);
+  const label = last && (last.undone ? last.from : last.to);
+  return (
+    <div className="undo" role="status">
+      {item && last && (
+        <div>
+          <p><b>{item.check}</b> {last.undone ? (label ? `is back to ${LABEL_TEXT[label].toLowerCase()}.` : "has no label again.") : `${last.from ? "changed" : "set"} to ${label ? LABEL_TEXT[label].toLowerCase() : "no label"}.`}</p>
+          {!last.undone && <button onClick={undo}>Undo</button>}
+          <button ref={closer} onClick={close}>Close</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -105,9 +139,14 @@ const Notes = ({ item: i, s }: { item: Item; s: Inspection }) => (
       {/* A better rating often means a replacement, so the old age would mislead. */}
       {compare(i) !== "better" && <div><dt>Age at move-out</dt><dd>{ageAtMoveOut(i.age, s.moveInDate, s.moveOutDate)}</dd></div>}
     </dl>
-    {(i.in.photo || i.out.photo) && <div className="pair"><Photo name={i.in.photo} alt="Move-in photo" /><Photo name={i.out.photo} alt="Move-out photo" /></div>}
+    {(i.in.photo || i.out.photo) && <Pair item={i} />}
   </>
 );
+
+function Pair({ item: i }: { item: Item }) {
+  const shots = [{ name: i.in.photo, alt: "Move-in photo" }, { name: i.out.photo, alt: "Move-out photo" }];
+  return <div className="pair">{shots.map((p) => <Photo key={p.alt} {...p} title={i.check} beside={shots} />)}</div>;
+}
 
 function NoteField({ item: i, save }: { item: Item; save: (note: string) => void }) {
   const [text, setText] = useState(i.decision?.note ?? "");
@@ -122,27 +161,30 @@ function NoteField({ item: i, save }: { item: Item; save: (note: string) => void
 function Card({ item: i, s, decide }: { item: Item; s: Inspection; decide: (i: Item, l: Label | null, note?: string) => void }) {
   const chosen = i.decision?.label ?? null;
   const failed = !!i.ai?.problems.length;
+  const hasPhotos = !!(i.in.photo || i.out.photo);
   const overruled = !!i.ai && !!chosen && chosen !== i.ai.label;
+  const suggestion = i.ai && (
+    <div className="ai">
+      {failed ? (
+        <p><span className="flag bad">Failed a check</span> {i.ai.problems.join(". ")}. Decide this one yourself.</p>
+      ) : (
+        <>
+          <p>{!i.ai.sure && <span className="flag">Not sure</span>} <b>AI suggests {LABEL_TEXT[i.ai.label].toLowerCase()}.</b> {i.ai.reason}</p>
+          {i.ai.nextStep && <p className="soft">Next step: {i.ai.nextStep}</p>}
+        </>
+      )}
+      {i.ai.retried && !failed && <p className="soft">The first answer failed a check, so the AI had to redo it.</p>}
+    </div>
+  );
   return (
     <article className={`card${chosen ? " decided" : ""}`}>
       <div className="facts">
         <CardHead item={i} />
         <Notes item={i} s={s} />
+        {!hasPhotos && suggestion}
       </div>
       <div className="verdict">
-        {i.ai && (
-          <div className="ai">
-            {failed ? (
-              <p><span className="flag bad">Failed a check</span> {i.ai.problems.join(". ")}. Decide this one yourself.</p>
-            ) : (
-              <>
-                <p>{!i.ai.sure && <span className="flag">Not sure</span>} <b>AI suggests {LABEL_TEXT[i.ai.label].toLowerCase()}.</b> {i.ai.reason}</p>
-                {i.ai.nextStep && <p className="soft">Next step: {i.ai.nextStep}</p>}
-              </>
-            )}
-            {i.ai.retried && !failed && <p className="soft">The first answer failed a check, so the AI had to redo it.</p>}
-          </div>
-        )}
+        {hasPhotos && suggestion}
         <div className="choose" role="group" aria-label={`Label for ${i.check}`}>
           {allowedLabels(compare(i)).filter(() => needsAi(compare(i))).map((l) => (
             <button key={l} className={l} aria-pressed={chosen === l} onClick={() => decide(i, l)}>{LABEL_TEXT[l]}</button>
