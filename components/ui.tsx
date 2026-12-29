@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { RATING_TEXT } from "@/lib/types";
 
 const STEPS = [
@@ -12,14 +12,91 @@ const STEPS = [
   ["/ai-check", "AI check"],
 ] as const;
 
+/** Tabs with a glass bubble. Tap a tab and it flows across, or press and drag it along and let go. */
 export function Nav() {
   const path = usePathname();
+  const router = useRouter();
+  const track = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const press = useRef<{ id: number; x: number; dragging: boolean } | null>(null);
+  const justDragged = useRef(false);
+  // The tab being headed to, so the bubble moves at once instead of waiting for the page.
+  const [aim, setAim] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const on = over ?? aim ?? path;
+
+  const links = () => [...(track.current?.querySelectorAll("a") ?? [])];
+  const settle = useCallback((href: string, glide: boolean) => {
+    const el = bubble.current, box = track.current;
+    const link = [...(box?.querySelectorAll("a") ?? [])].find((l) => l.getAttribute("href") === href);
+    if (!el || !box) return;
+    if (!link) { delete el.dataset.ready; return; }
+    const left = link.offsetLeft, right = box.clientWidth - left - link.offsetWidth;
+    const from = parseFloat(el.style.left);
+    const moved = Number.isFinite(from) && Math.abs(from - left) > 1;
+    el.dataset.way = !glide || !moved ? "none" : left > from ? "right" : "left";
+    el.style.left = `${left}px`;
+    el.style.right = `${right}px`;
+    el.dataset.ready = "";
+    if (glide && moved && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      el.animate([{ scale: "1 1" }, { scale: "1.04 1.2", offset: 0.35 }, { scale: ".99 .96", offset: 0.75 }, { scale: "1 1" }], { duration: 560, easing: "ease-out" });
+  }, []);
+
+  useEffect(() => setAim(null), [path]);
+  useLayoutEffect(() => { if (!press.current?.dragging) settle(aim ?? path, true); }, [aim, path, settle]);
+  useEffect(() => {
+    // Tab widths change when the font loads or the screen turns.
+    const seen = new ResizeObserver(() => { if (!press.current?.dragging) settle(aim ?? path, false); });
+    if (track.current) seen.observe(track.current);
+    links().forEach((l) => seen.observe(l));
+    return () => seen.disconnect();
+  }, [aim, path, settle]);
+
+  const nearest = (x: number) => {
+    const gap = (l: Element) => { const r = l.getBoundingClientRect(); return Math.abs(x - r.left - r.width / 2); };
+    return links().sort((p, q) => gap(p) - gap(q))[0]?.getAttribute("href") ?? null;
+  };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    justDragged.current = false;
+    if (e.button === 0 && e.isPrimary) press.current = { id: e.pointerId, x: e.clientX, dragging: false };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current, el = bubble.current, box = track.current;
+    if (!p || p.id !== e.pointerId || !el || !box) return;
+    if (!p.dragging) {
+      if (Math.abs(e.clientX - p.x) < 8) return;
+      p.dragging = true;
+      box.setPointerCapture(p.id);
+      el.dataset.way = "drag";
+    }
+    const r = box.getBoundingClientRect();
+    const href = nearest(e.clientX);
+    const width = links().find((l) => l.getAttribute("href") === href)?.offsetWidth ?? 80;
+    const left = Math.max(4, Math.min(r.width - width - 4, e.clientX - r.left - width / 2));
+    el.style.left = `${left}px`;
+    el.style.right = `${r.width - left - width}px`;
+    setOver(href);
+  };
+  const up = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    press.current = null;
+    if (!p?.dragging) return;
+    justDragged.current = true;
+    setOver(null);
+    const href = e.type === "pointerup" ? nearest(e.clientX) : null;
+    settle(href ?? path, true);
+    if (href && href !== path) { setAim(href); router.push(href); }
+  };
+
   return (
     <nav className="nav" aria-label="Steps">
       <strong>Second Look</strong>
-      <div>
+      <div ref={track} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onClickCapture={(e) => { if (justDragged.current) { e.preventDefault(); e.stopPropagation(); justDragged.current = false; } }}>
+        <span ref={bubble} className="bubble" aria-hidden="true" />
         {STEPS.map(([href, name]) => (
-          <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{name}</Link>
+          <Link key={href} href={href} draggable={false} className={on === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}
+            onNavigate={() => { if (href !== path) setAim(href); }}>{name}</Link>
         ))}
       </div>
     </nav>

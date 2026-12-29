@@ -30,7 +30,7 @@ export default function Report() {
   };
 
   return (
-    <main className="page">
+    <main className="page plain">
       {data && (
         <div className="panel">
           {data.waiting > 0 ? (
