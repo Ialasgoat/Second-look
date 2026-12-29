@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Compare an apartment at move-in and move-out",
   icons: { icon: "data:," },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#15262c" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b1a3a" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

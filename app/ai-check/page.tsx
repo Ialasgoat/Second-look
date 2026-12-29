@@ -30,7 +30,7 @@ export default function AiCheck() {
     <main className="page">
       <div className="head">
         <div>
-          <h1>{card ? `The AI got ${passed} of ${CASES.length} right` : "How well does the AI do?"}</h1>
+          <h1>{card ? <><span className="lead">The AI got</span> <span className="figure"><span className="num">{passed}</span> of {CASES.length} right</span></> : "How well does the AI do?"}</h1>
           <p className="soft">
             Ten made-up items with a known answer, separate from the apartment. Two have no clear cause, so the right answer is "not sure".
             {card && ` Last run ${new Date(card.ranAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })} with ${card.model}.`}
@@ -46,7 +46,7 @@ export default function AiCheck() {
             <li key={c.id} className="case">
               <div className="grow">
                 <h3>{c.check}</h3>
-                <p>{c.in.rating} to {c.out.rating}. {c.out.note}</p>
+                <p><b>{c.in.rating} to {c.out.rating}.</b> {c.out.note}</p>
                 <p className="soft">Tests: {c.tests.toLowerCase()}</p>
               </div>
               <dl>

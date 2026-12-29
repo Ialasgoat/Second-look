@@ -43,7 +43,7 @@ export default function MoveIn() {
     <main className="page">
       <div className="head">
         <div>
-          <h1>{s.unit ? `Apartment ${s.unit}` : "Move-in record"}</h1>
+          <h1>{s.unit ? <><span className="lead">Apartment</span> <span className="num">{s.unit}</span></> : "Move-in record"}</h1>
           <p className="soft">{[s.building, s.moveInDate && `moved in ${s.moveInDate}`, s.moveOutDate && `moved out ${s.moveOutDate}`, `${s.items.length} items`].filter(Boolean).join(", ")}</p>
         </div>
         <Link className="btn" href="/walk">Start move-out</Link>

@@ -34,7 +34,7 @@ export default function Report() {
       {data && (
         <div className="panel">
           {data.waiting > 0 ? (
-            <><p>This is a draft. {data.waiting} item{data.waiting > 1 ? "s aren't" : " isn't"} finished.</p><Link className="btn" href="/review">Finish the review</Link></>
+            <><p>This is a draft. <b className="count">{data.waiting}</b> item{data.waiting > 1 ? "s aren't" : " isn't"} finished.</p><Link className="btn" href="/review">Finish the review</Link></>
           ) : (
             <><p>{saved ? `Saved to ${saved}` : "Every label was chosen by a person."}</p>
               <div className="row"><button className="btn quiet" onClick={save}>Save web page</button>

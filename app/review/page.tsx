@@ -31,27 +31,30 @@ export default function Review() {
     <main className="page">
       <div className="head">
         <div>
-          <h1>What changed</h1>
-          <p className="soft">
-            {worse.length} got worse, {of("better").length} got better, {of("cant_compare").length} can't be compared, {of("same", "check_note").length} kept the same rating
-            {missing.length > 0 && `, ${missing.length} not entered yet`}.
+          <h1 className="lead">What changed</h1>
+          <p className="stats">
+            <span className="main"><b className="num">{worse.length}</b> got worse<i>, </i></span>
+            <span><b>{of("better").length}</b> got better<i>, </i></span>
+            <span><b>{of("cant_compare").length}</b> can't be compared<i>, </i></span>
+            <span><b>{of("same", "check_note").length}</b> kept the same rating</span>
+            {missing.length > 0 && <span><i>, </i><b>{missing.length}</b> not entered yet</span>}<i>.</i>
           </p>
         </div>
         {open.length === 0 && missing.length === 0 && <Link className="btn" href="/report">Open the report</Link>}
       </div>
 
-      {missing.length > 0 && <p className="notice">{missing.length} item{missing.length > 1 ? "s" : ""} still need a move-out entry. <Link href="/walk">Finish the move-out</Link></p>}
+      {missing.length > 0 && <p className="notice"><b className="count">{missing.length}</b> item{missing.length > 1 ? "s" : ""} still need a move-out entry. <Link href="/walk">Finish the move-out</Link></p>}
 
       {toAsk.length > 0 && (
         <div className="panel">
-          <p>{ai ? `${toAsk.length} items are ready for AI suggestions. Nothing is final until you choose.` : "The AI isn't connected. Add a key to .env.local and restart, or choose the labels yourself."}</p>
+          <p>{ai ? <><b className="count">{toAsk.length}</b> items are ready for AI suggestions. Nothing is final until you choose.</> : "The AI isn't connected. Add a key to .env.local and restart, or choose the labels yourself."}</p>
           {ai && <button className="btn" disabled={busy === "label"} onClick={() => act("label", "/api/label", send("POST"))}>{busy === "label" ? "Reading the notes" : "Suggest labels"}</button>}
         </div>
       )}
       <ErrorBar text={error} />
       {toAsk.length === 0 && open.length > 0 && (
         <div className="panel">
-          <p>{open.length} item{open.length > 1 ? "s need" : " needs"} your decision.</p>
+          <p><b className="count">{open.length}</b> item{open.length > 1 ? "s need" : " needs"} your decision.</p>
           {easy.length > 0 && <button className="btn" disabled={busy === "accept"} onClick={() => act("accept", "/api/accept", send("POST"))}>Accept the {easy.length} it's sure about</button>}
         </div>
       )}

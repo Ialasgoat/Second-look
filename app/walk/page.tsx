@@ -21,9 +21,11 @@ export default function Walk() {
   if (room === null || !rooms.some(([r]) => r === room))
     return (
       <main className="phone">
-        <h1>Move-out</h1>
-        <p className="soft">{s.unit && `Apartment ${s.unit}. `}{done} of {s.items.length} items done.</p>
-        <progress value={done} max={s.items.length} aria-label="Items done" />
+        <div className="head">
+          <h1 className="lead">Move-out</h1>
+          <p className="soft">{s.unit && `Apartment ${s.unit}. `}<span className="figure"><span className="num">{done}</span> of {s.items.length} items done.</span></p>
+          <progress value={done} max={s.items.length} aria-label="Items done" />
+        </div>
         <ErrorBar text={error} />
         <ul className="rooms">
           {rooms.map(([r, items]) => {
