@@ -6,11 +6,29 @@ type Answer = { id: number; label: string; quote: string; reason: string; sure: 
 
 export class AiError extends Error {}
 
-export function provider(): { name: "Claude" | "Gemini"; model: string } | null {
-  if (process.env.ANTHROPIC_API_KEY) return { name: "Claude", model: process.env.AI_MODEL || "claude-sonnet-5-6" };
-  if (process.env.GEMINI_API_KEY) return { name: "Gemini", model: process.env.AI_MODEL || "gemini-flash-latest" };
+export type Slot = 1 | 2;
+
+/**
+ * The two AIs. Each has its own list, tried in order, so a busy or used-up model is replaced
+ * by another one that the other AI never uses.
+ */
+const MODELS: Record<"Claude" | "Gemini", Record<Slot, string[]>> = {
+  Claude: { 1: ["claude-sonnet-5-6"], 2: ["claude-haiku-5-5"] },
+  Gemini: {
+    1: ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash"],
+    2: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  },
+};
+
+export function provider(): { name: "Claude" | "Gemini" } | null {
+  if (process.env.ANTHROPIC_API_KEY) return { name: "Claude" };
+  if (process.env.GEMINI_API_KEY) return { name: "Gemini" };
   return null;
 }
+
+/** Which of the two AIs a model belongs to. */
+export const slotOf = (model: string): Slot =>
+  Object.values(MODELS).some((m) => m[2].includes(model)) ? 2 : 1;
 
 export const RULES = `You help a property manager compare a rental apartment at move-in and move-out.
 For each item, suggest ONE label for what got worse:
@@ -101,33 +119,30 @@ function describe(item: AiItem, dates: { moveIn: string; moveOut: string }) {
   };
 }
 
-async function post(url: string, headers: Record<string, string>, body: unknown) {
+async function post(url: string, headers: Record<string, string>, body: unknown, seconds: number) {
   try {
     return await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(seconds * 1000),
     });
   } catch (e) {
     if ((e as Error).name === "TimeoutError")
-      throw new AiError("The AI took too long to answer. Try again. Labels that already came back are kept.");
+      return new Response("", { status: 504 }); // too slow: treated like a busy model
     throw new AiError("Couldn't reach the AI service. Check your internet connection and try again.");
   }
 }
 
-/** Used only when the main Gemini model is busy or out of free requests. */
-const GEMINI_BACKUP = "gemini-3.5-flash-lite";
-
 const wait = (seconds: number) => new Promise((ok) => setTimeout(ok, seconds * 1000));
 
 /** Returns the reply and the model that really wrote it. */
-async function ask(prompt: string): Promise<{ text: string; model: string }> {
+async function ask(prompt: string, slot: Slot): Promise<{ text: string; model: string }> {
   const p = provider();
   if (!p) throw new AiError("No AI key found. Add one to .env.local, then restart the app.");
 
   // Level 2: schema and light thinking. Level 1: no schema. Level 0: plain request.
-  const send = (model: string, level: 0 | 1 | 2) =>
+  const send = (model: string, level: 0 | 1 | 2, seconds: number) =>
     p.name === "Claude"
       ? post(
           "https://api.anthropic.com/v1/messages",
@@ -139,6 +154,7 @@ async function ask(prompt: string): Promise<{ text: string; model: string }> {
             messages: [{ role: "user", content: prompt }],
             ...(level === 2 && { output_config: { format: { type: "json_schema", schema: SCHEMA } } }),
           },
+          seconds,
         )
       : post(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -154,15 +170,16 @@ async function ask(prompt: string): Promise<{ text: string; model: string }> {
               },
             }),
           },
+          seconds,
         );
 
   /** Waits out short limits and busy spells. A used-up daily limit won't clear, so it stops there. */
-  const attempt = async (model: string) => {
+  const attempt = async (model: string, last: boolean) => {
     const started = Date.now();
-    const pauses = [5, 15];
+    const pauses = last ? [5, 15] : [5];
     let level: 0 | 1 | 2 = 2;
     for (;;) {
-      const res = await send(model, level);
+      const res = await send(model, level, last ? 60 : 40);
       console.log(`AI request: ${model}, status ${res.status}, ${((Date.now() - started) / 1000).toFixed(1)}s`);
       if (res.ok) return { res, error: "" };
       const body = await res.text().catch(() => "");
@@ -180,12 +197,15 @@ async function ask(prompt: string): Promise<{ text: string; model: string }> {
     }
   };
 
-  let model = p.model;
-  let { res, error } = await attempt(model);
-  if (p.name === "Gemini" && model !== GEMINI_BACKUP && (res.status === 429 || res.status === 503)) {
-    console.log(`${error} Using ${GEMINI_BACKUP} instead.`);
-    const second = await attempt(GEMINI_BACKUP);
-    if (second.res.ok) ({ res, error } = second), (model = GEMINI_BACKUP);
+  const models = MODELS[p.name][slot];
+  let model = models[0];
+  let { res, error } = await attempt(model, models.length === 1);
+  for (const [n, other] of models.slice(1).entries()) {
+    // Busy, used up, or no longer offered: move on to the next model for this AI.
+    if (![404, 429, 503, 504].includes(res.status)) break;
+    console.log(`${error} Trying ${other}.`);
+    model = other;
+    ({ res, error } = await attempt(model, n === models.length - 2));
   }
   if (error) throw new AiError(error);
 
@@ -199,6 +219,7 @@ function explain(name: string, status: number, body: string, daily: boolean): st
   if (status === 401 || status === 403) return `${name} didn't accept the key in .env.local.`;
   if (daily) return `This key has used its free ${name} requests for today.`;
   if (status === 429) return `${name} is limiting requests on this key. Wait a few minutes and try again.`;
+  if (status === 504) return `${name} took too long to answer. Try again. Labels that already came back are kept.`;
   if (status === 503) return `${name} is busy right now. Wait a few minutes and try again.`;
   let detail = "";
   try {
@@ -231,8 +252,8 @@ export function parseAnswers(raw: string): Answer[] {
 const FORMAT =
   'Answer with JSON only: {"items":[{"id":1,"quote":"","reason":"","label":"","sure":true,"next_step":""}]}, one entry per item.';
 
-async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: string }) {
-  const reply = await ask(`${FORMAT}\n\nItems:\n${JSON.stringify(items.map((i) => describe(i, dates)), null, 1)}`);
+async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: string }, slot: Slot) {
+  const reply = await ask(`${FORMAT}\n\nItems:\n${JSON.stringify(items.map((i) => describe(i, dates)), null, 1)}`, slot);
   const first = parseAnswers(reply.text);
   const done = new Map<number, Suggestion>();
   const redo: { item: AiItem; problems: string[] }[] = [];
@@ -264,6 +285,7 @@ async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: str
           null,
           1,
         )}`,
+      slot,
     );
     const again = parseAnswers(second.text);
     for (const { item, problems } of redo) {
@@ -275,17 +297,26 @@ async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: str
   return done;
 }
 
-/** Labels items in small parallel batches. One failed batch does not lose the others. */
-export async function suggestLabels(items: AiItem[], dates: { moveIn: string; moveOut: string }) {
-  const batches: AiItem[][] = [];
-  for (let i = 0; i < items.length; i += 7) batches.push(items.slice(i, i + 7));
-  const settled = await Promise.allSettled(batches.map((b) => labelBatch(b, dates)));
+type Dates = { moveIn: string; moveOut: string };
+
+/** One AI's opinion on every item. Large batches keep the number of requests low. */
+async function opinionFrom(slot: Slot, items: AiItem[], dates: Dates) {
   const results = new Map<number, Suggestion>();
   let error: string | null = null;
-  for (const s of settled) {
-    if (s.status === "fulfilled") s.value.forEach((v, k) => results.set(k, v));
-    else error = s.reason instanceof AiError ? s.reason.message : "The AI step failed. Try again.";
+  for (let i = 0; i < items.length && !error; i += 20) {
+    try {
+      (await labelBatch(items.slice(i, i + 20), dates, slot)).forEach((v, k) => results.set(k, v));
+    } catch (e) {
+      if (!(e instanceof AiError)) console.error(e);
+      error = e instanceof AiError ? e.message : "The AI step failed. Try again.";
+    }
   }
   if (!error && results.size < items.length) error = "The AI skipped some items. Run it again, or label them yourself.";
   return { results, error };
+}
+
+/** Asks both AIs at the same time. They never see each other's answers. */
+export async function twoOpinions(first: AiItem[], second: AiItem[], dates: Dates) {
+  const [a, b] = await Promise.all([opinionFrom(1, first, dates), opinionFrom(2, second, dates)]);
+  return { first: a, second: b };
 }

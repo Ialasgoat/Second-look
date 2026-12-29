@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { send, useInspection } from "@/components/client";
 import { ErrorBar, NoRecord, Photo, Rating } from "@/components/ui";
-import { ageAtMoveOut, allowedLabels, compare, isConfident, isUnsafe, needsAi, needsDecision, whyNotCompared } from "@/lib/compare";
-import { LABEL_TEXT, type Inspection, type Item, type Label } from "@/lib/types";
+import { ageAtMoveOut, allowedLabels, compare, isConfident, isUnsafe, needsAi, needsDecision, opinions, verdict, whyNotCompared } from "@/lib/compare";
+import { LABEL_TEXT, type Inspection, type Item, type Label, type Suggestion } from "@/lib/types";
 
 export default function Review() {
   const { inspection: s, ai, ready, error, busy, act } = useInspection();
@@ -16,10 +16,13 @@ export default function Review() {
   const missing = of("not_entered");
   const worse = of("worse");
   const noted = of("check_note");
-  const toAsk = [...worse, ...noted].filter((i) => !i.ai);
+  const toLabel = [...worse, ...noted];
+  const unasked = toLabel.filter((i) => !opinions(i).length);
+  const half = toLabel.filter((i) => opinions(i).length === 1);
+  const agreed = toLabel.filter(isConfident);
   const open = s.items.filter(needsDecision);
   const easy = open.filter(isConfident);
-  const changedByPerson = s.items.filter((i) => i.ai && i.decision?.label && i.decision.label !== i.ai.label);
+  const changedByPerson = toLabel.filter(overruled);
   const save = (i: Item, decision: { label: Label | null; note?: string }) =>
     act(`decide-${i.id}`, `/api/items/${i.id}`, send("PATCH", { decision }));
   const decide = async (i: Item, label: Label | null, note?: string) => {
@@ -34,8 +37,8 @@ export default function Review() {
     if (await save(changed, { label: last.from })) setLast({ ...last, undone: true });
   };
 
-  // Items where the AI is unsure or failed a check come first.
-  const attention = (i: Item) => (i.ai && !isConfident(i) ? 0 : 1);
+  // Items the AIs didn't settle come first.
+  const attention = (i: Item) => (opinions(i).length && !isConfident(i) ? 0 : 1);
   const cards = (list: Item[]) =>
     [...list].sort((a, b) => attention(a) - attention(b) || a.id - b.id).map((i) => <Card key={i.id} item={i} s={s} decide={decide} />);
 
@@ -57,20 +60,33 @@ export default function Review() {
 
       {missing.length > 0 && <p className="notice"><b className="count">{missing.length}</b> item{missing.length > 1 ? "s" : ""} still need a move-out entry. <Link href="/walk">Finish the move-out</Link></p>}
 
-      {toAsk.length > 0 && (
+      {unasked.length > 0 && (
         <div className="panel">
-          <p>{ai ? <><b className="count">{toAsk.length}</b> items are ready for AI suggestions. Nothing is final until you choose.</> : "The AI isn't connected. Add a key to .env.local and restart, or choose the labels yourself."}</p>
+          <p>{ai ? <><b className="count">{unasked.length}</b> item{unasked.length > 1 ? "s are" : " is"} ready for two AIs to look at separately. Nothing is final until you choose.</> : "The AI isn't connected. Add a key to .env.local and restart, or choose the labels yourself."}</p>
           {ai && <button className="btn" disabled={busy === "label"} onClick={() => act("label", "/api/label", send("POST"))}>{busy === "label" ? "Reading the notes" : "Suggest labels"}</button>}
         </div>
       )}
-      <ErrorBar text={error} />
-      {toAsk.length === 0 && open.length > 0 && (
+      {ai && unasked.length === 0 && half.length > 0 && (
         <div className="panel">
-          <p><b className="count">{open.length}</b> item{open.length > 1 ? "s need" : " needs"} your decision.</p>
-          {easy.length > 0 && <button className="btn" disabled={busy === "accept"} onClick={() => act("accept", "/api/accept", send("POST"))}>Accept the {easy.length} it's sure about</button>}
+          <p><b className="count">{half.length}</b> item{half.length > 1 ? "s have" : " has"} only one AI opinion.</p>
+          <button className="btn quiet" disabled={busy === "label"} onClick={() => act("label", "/api/label", send("POST"))}>{busy === "label" ? "Reading the notes" : "Get second opinions"}</button>
         </div>
       )}
-      {changedByPerson.length > 0 && <p className="soft">You changed {changedByPerson.length} of the AI's suggestions.</p>}
+      <ErrorBar text={error} />
+      {unasked.length === 0 && half.length < toLabel.length && (
+        <p className="soft tally">
+          {agreed.length === toLabel.length
+            ? `Both AIs agreed on all ${toLabel.length} items.`
+            : `The AIs agreed on ${agreed.length} of ${toLabel.length} items. The other ${toLabel.length - agreed.length === 1 ? "1 needs" : `${toLabel.length - agreed.length} need`} a person.`}
+        </p>
+      )}
+      {unasked.length === 0 && open.length > 0 && (
+        <div className="panel">
+          <p><b className="count">{open.length}</b> item{open.length > 1 ? "s need" : " needs"} your decision.</p>
+          {easy.length > 0 && <button className="btn" disabled={busy === "accept"} onClick={() => act("accept", "/api/accept", send("POST"))}>Accept the {easy.length} they agree on</button>}
+        </div>
+      )}
+      {changedByPerson.length > 0 && <p className="soft">You overruled the AI on {changedByPerson.length} item{changedByPerson.length > 1 ? "s" : ""}.</p>}
 
       {noted.length > 0 && <Bubble title="Same rating, but the note is new" items={noted}><p className="soft">Comparing ratings alone would miss these.</p>{cards(noted)}</Bubble>}
       {worse.length > 0 && <Bubble title="Got worse" items={worse}>{cards(worse)}</Bubble>}
@@ -171,7 +187,7 @@ const Notes = ({ item: i, s }: { item: Item; s: Inspection }) => (
   <>
     <dl className="notes">
       <div><dt>Move-in</dt><dd>{i.in.note || "No note"}</dd></div>
-      <div><dt>Move-out</dt><dd>{i.out.note ? <Evidence note={i.out.note} quote={i.ai?.problems.length ? undefined : i.ai?.quote} /> : "No note"}</dd></div>
+      <div><dt>Move-out</dt><dd>{i.out.note ? <Evidence note={i.out.note} quote={opinions(i).find((o) => !o.problems.length)?.quote} /> : "No note"}</dd></div>
       {/* A better rating often means a replacement, so the old age would mislead. */}
       {compare(i) !== "better" && <div><dt>Age at move-out</dt><dd>{ageAtMoveOut(i.age, s.moveInDate, s.moveOutDate)}</dd></div>}
     </dl>
@@ -194,22 +210,50 @@ function NoteField({ item: i, save }: { item: Item; save: (note: string) => void
   );
 }
 
-function Card({ item: i, s, decide }: { item: Item; s: Inspection; decide: (i: Item, l: Label | null, note?: string) => void }) {
-  const chosen = i.decision?.label ?? null;
-  const failed = !!i.ai?.problems.length;
-  const hasPhotos = !!(i.in.photo || i.out.photo);
-  const overruled = !!i.ai && !!chosen && chosen !== i.ai.label;
-  const suggestion = i.ai && (
-    <div className="ai">
-      {failed ? (
-        <p><span className="flag bad">Failed a check</span> {i.ai.problems.join(". ")}. Decide this one yourself.</p>
+/** The person chose something neither AI suggested. */
+const overruled = (i: Item) => !!i.decision?.label && opinions(i).length > 0 && opinions(i).every((o) => o.label !== i.decision!.label);
+
+const says = (o: Suggestion) => LABEL_TEXT[o.label].toLowerCase();
+
+function Opinion({ o, name }: { o: Suggestion; name: string }) {
+  return (
+    <div className="opinion">
+      <p className="who">{name}</p>
+      {o.problems.length ? (
+        <p><span className="flag bad">Failed a check</span> {o.problems.join(". ")}.</p>
       ) : (
         <>
-          <p>{!i.ai.sure && <span className="flag">Not sure</span>} <b>AI suggests {LABEL_TEXT[i.ai.label].toLowerCase()}.</b> {i.ai.reason}</p>
-          {i.ai.nextStep && <p className="soft">Next step: {i.ai.nextStep}</p>}
+          <p><b className={`says ${o.label}`}>{LABEL_TEXT[o.label]}</b>{!o.sure && <span className="flag">Not sure</span>}</p>
+          <p>{o.reason}</p>
         </>
       )}
-      {i.ai.retried && !failed && <p className="soft">The first answer failed a check, so the AI had to redo it.</p>}
+    </div>
+  );
+}
+
+const HEADLINE = {
+  agree: ["good", "Both AIs agree", ""],
+  disagree: ["", "The AIs disagree", "You decide."],
+  unsure: ["", "Same answer, but not sure", "You decide."],
+  failed: ["bad", "Failed a check", "Decide this one yourself."],
+  one: ["", "Only one AI answered", "Check this one yourself."],
+} as const;
+
+function Card({ item: i, s, decide }: { item: Item; s: Inspection; decide: (i: Item, l: Label | null, note?: string) => void }) {
+  const chosen = i.decision?.label ?? null;
+  const hasPhotos = !!(i.in.photo || i.out.photo);
+  const list = opinions(i);
+  const v = verdict(list);
+  const step = list.find((o) => !o.problems.length && o.nextStep)?.nextStep;
+  const after = !list.length || v === "failed" ? "You chose this label."
+    : overruled(i) ? `You overruled the AI, which said ${[...new Set(list.map(says))].join(" or ")}.`
+    : v === "disagree" ? "The AIs disagreed, and you settled it."
+    : v === "one" ? "You agreed with the AI." : "You agreed with both AIs.";
+  const suggestion = v !== "none" && (
+    <div className={`ai ${v}`}>
+      <p><span className={`flag ${HEADLINE[v][0]}`}>{HEADLINE[v][1]}</span> {v === "agree" ? <><b>{LABEL_TEXT[list[0].label]}.</b> {list[0].reason}</> : HEADLINE[v][2]}</p>
+      {v !== "agree" && <div className="opinions">{i.ai && <Opinion o={i.ai} name="First AI" />}{i.ai2 && <Opinion o={i.ai2} name="Second AI" />}</div>}
+      {v === "agree" && step && <p className="soft">Next step: {step}</p>}
     </div>
   );
   return (
@@ -226,7 +270,7 @@ function Card({ item: i, s, decide }: { item: Item; s: Inspection; decide: (i: I
             <button key={l} className={l} aria-pressed={chosen === l} onClick={() => decide(i, l)}>{LABEL_TEXT[l]}</button>
           ))}
         </div>
-        {chosen && <p className="soft">{overruled ? `You changed this from ${LABEL_TEXT[i.ai!.label].toLowerCase()}.` : i.ai && !failed ? "You agreed with the AI." : "You chose this label."}</p>}
+        {chosen && <p className="soft">{after}</p>}
         {chosen && <NoteField item={i} save={(n) => decide(i, chosen, n)} />}
       </div>
     </article>

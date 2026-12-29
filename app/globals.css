@@ -130,6 +130,7 @@ main:empty:not(.plain)::before { content: ""; display: block; height: calc(272px
 .ghost { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; background: var(--backdrop); will-change: opacity; }
 .head > div { flex: 1; min-width: 0; padding: 32px; border-radius: var(--r-lg); background: var(--glass-dark); backdrop-filter: var(--blur); box-shadow: var(--glass-dark-edge), var(--shadow-lg); }
 .head p { margin: 0; }
+.head .stats + .soft { margin-top: 16px; }
 .head .soft { color: var(--on-dark); max-width: 560px; }
 .phone .head { --glow: .5; --fade: 120px; margin: -16px 0 0; padding: 32px 0 calc(var(--fade) + 8px); }
 
@@ -253,6 +254,22 @@ dd { margin: 0; }
 mark { background: var(--klein-tint); color: inherit; text-decoration: underline 3px var(--klein); text-underline-offset: 4px; }
 .ai { padding: 16px; border-radius: var(--r); background: rgb(255 255 255 / .1); box-shadow: var(--glass-dark-edge); }
 .ai p:last-child { margin: 0; }
+.opinions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.opinion { padding: 14px 16px; border-radius: var(--r-sm); background: rgb(27 27 26 / .05); }
+.opinion p { margin: 0 0 4px; }
+.opinion .who { font: 600 var(--t-14); color: var(--soft); }
+.opinion .flag { margin-left: 8px; }
+.opinion p > .flag:first-child { margin-left: 0; }
+.says { font-weight: 800; }
+.says.wear { color: var(--wear); }
+.says.damage { color: var(--damage); }
+.says.maintenance { color: var(--maintenance); }
+.ai.disagree { box-shadow: inset 0 0 0 2px #ffcb57; }
+.facts .opinion { background: #fff; }
+.verdict .opinions { grid-template-columns: 1fr; gap: 8px; }
+.verdict .opinion { background: rgb(255 255 255 / .1); }
+.verdict .opinion .who { color: var(--on-dark); }
+.verdict .says { color: #fff; }
 .choose { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .choose button { --label: var(--soft); display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 14px; border: 2px solid var(--edge); border-radius: var(--r); background: #faf8f4; color: var(--ink); font: 700 var(--t-14); text-align: left; cursor: pointer; transition: border-color .15s; }
 .choose button:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -270,7 +287,7 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
 .choose [aria-pressed=true]::before { background: #fff; }
 
 /* AI check */
-.case dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; padding-top: 16px; background: linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat; }
+.case dl { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; margin: 0; padding-top: 16px; background: linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat; }
 .case dd { font-weight: 600; }
 .case .flag { align-self: start; width: 64px; text-align: center; }
 .case .flag { grid-area: 1 / 2; }
@@ -362,6 +379,7 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
   .bubble-in > .soft { margin: 8px 12px 12px; }
   .verdict { padding: 8px; }
   .verdict > .soft, .verdict > .field { padding: 0 8px; }
+  .opinions { grid-template-columns: 1fr; }
   .move { gap: 4px; }
   .card .rating { gap: 4px; }
   .card .rating b { width: 40px; height: 40px; font: 800 var(--t-24); }

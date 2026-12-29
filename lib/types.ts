@@ -41,7 +41,9 @@ export type Item = {
   age: string;
   in: MoveIn;
   out: MoveOut;
+  /** Two AI models label each item separately. Neither sees the other's answer. */
   ai: Suggestion | null;
+  ai2?: Suggestion | null;
   decision: Decision | null;
 };
 

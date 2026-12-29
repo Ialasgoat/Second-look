@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseAnswers, problemsWith, quoteIsReal, type AiItem } from "../lib/ai.ts";
-import { ageAtMoveOut, compare } from "../lib/compare.ts";
+import { ageAtMoveOut, compare, verdict } from "../lib/compare.ts";
 import { readInspection } from "../lib/excel.ts";
 import { stripMetadata } from "../lib/jpeg.ts";
+import { CASES, grade } from "../lib/scorecard.ts";
+import type { Suggestion } from "../lib/types.ts";
 
 const sample = await readInspection(readFileSync("sample/Project 2 sample data.xlsx"));
 for (const i of sample.items) {
@@ -53,4 +55,26 @@ test("photo metadata is removed", () => {
   const clean = stripMetadata(jpg)!;
   assert.ok(!clean.includes("GPS") && clean.includes("JFIF"));
   assert.equal(stripMetadata(Buffer.from("not a photo")), null);
+});
+
+const say = (label: Suggestion["label"], more: Partial<Suggestion> = {}): Suggestion => ({
+  label, reason: "r", quote: "q", sure: true, nextStep: "", problems: [], retried: false, model: "m", ...more,
+});
+
+test("two opinions only pass on a clean match", () => {
+  assert.equal(verdict([say("wear"), say("wear")]), "agree");
+  assert.equal(verdict([say("wear"), say("damage")]), "disagree");
+  assert.equal(verdict([say("wear"), say("wear", { sure: false })]), "unsure");
+  assert.equal(verdict([say("wear"), say("wear", { problems: ["x"] })]), "failed");
+  assert.equal(verdict([say("wear")]), "one");
+});
+
+test("the AI check is graded fairly", () => {
+  const clear = CASES.find((c) => c.expected === "damage")!;
+  const unclear = CASES.find((c) => c.expected === "unsure")!;
+  assert.equal(grade(clear, [say("damage"), say("damage")]).outcome, "right");
+  assert.equal(grade(clear, [say("damage"), say("wear")]).outcome, "asked");
+  assert.equal(grade(clear, [say("wear"), say("wear")]).outcome, "missed");
+  assert.equal(grade(unclear, [say("maintenance"), say("wear")]).outcome, "right");
+  assert.equal(grade(unclear, [say("wear"), say("wear")]).outcome, "missed");
 });

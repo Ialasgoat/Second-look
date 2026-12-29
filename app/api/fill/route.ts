@@ -11,7 +11,7 @@ export const POST = () =>
         const row = s.sheetMoveOut.find((r) => r.id === i.id);
         if (!row || i.out.rating !== null || i.out.notChecked || i.out.note) continue;
         i.out = { ...i.out, rating: row.rating, notChecked: row.rating === null, note: row.note };
-        i.ai = null;
+        i.ai = i.ai2 = null;
         i.decision = null;
       }
       return s;

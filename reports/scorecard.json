@@ -1,86 +1,254 @@
 {
-  "ranAt": "2026-12-29T22:05:58.606Z",
-  "model": "gemini-3.5-flash-lite",
+  "version": 2,
+  "ranAt": "2026-12-29T23:38:53.404Z",
+  "models": [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite"
+  ],
+  "alone": [
+    14,
+    11
+  ],
   "results": [
     {
       "id": 1,
-      "got": "wear",
-      "sure": true,
-      "reason": "Gradual flattening over time from normal walking on older carpet points to wear.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "wear",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "wear",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 2,
-      "got": "damage",
-      "sure": true,
-      "reason": "Marker drawings are tenant-caused marks beyond normal use.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 3,
-      "got": "maintenance",
-      "sure": true,
-      "reason": "Equipment failure of the furnace is a landlord maintenance responsibility.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 4,
-      "got": "wear",
-      "sure": true,
-      "reason": "Sun fading on older curtains is normal aging from light exposure.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "wear",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "wear",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 5,
-      "got": "damage",
-      "sure": true,
-      "reason": "A cigarette burn is physical damage caused by the tenant.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 6,
-      "got": "none",
-      "sure": true,
-      "reason": "The move-out note describes the same condition as move-in with no new changes.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "none",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "none",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 7,
-      "got": "damage",
-      "sure": true,
-      "reason": "Dropping an object and shattering the door is accidental damage.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 8,
-      "got": "maintenance",
-      "sure": true,
-      "reason": "Plumbing leaks are a landlord maintenance responsibility.",
-      "problems": [],
-      "pass": true
+      "answers": [
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 9,
-      "got": "wear",
-      "sure": true,
-      "reason": "Unexplained marks on older flooring usually point to normal wear.",
-      "problems": [],
-      "pass": false
+      "answers": [
+        {
+          "label": "damage",
+          "sure": false,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": false,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     },
     {
       "id": 10,
-      "got": "wear",
-      "sure": true,
-      "reason": "Doors coming off their tracks typically result from everyday use.",
-      "problems": [],
-      "pass": false
+      "answers": [
+        {
+          "label": "maintenance",
+          "sure": false,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
+    },
+    {
+      "id": 11,
+      "answers": [
+        {
+          "label": "wear",
+          "sure": false,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
+    },
+    {
+      "id": 12,
+      "answers": [
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "missed"
+    },
+    {
+      "id": 13,
+      "answers": [
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "maintenance",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
+    },
+    {
+      "id": 14,
+      "answers": [
+        {
+          "label": "damage",
+          "sure": false,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
+    },
+    {
+      "id": 15,
+      "answers": [
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        },
+        {
+          "label": "damage",
+          "sure": true,
+          "failed": false
+        }
+      ],
+      "outcome": "right"
     }
   ]
 }

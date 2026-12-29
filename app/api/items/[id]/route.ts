@@ -31,7 +31,7 @@ export const PATCH = (req: Request, { params }: { params: Promise<{ id: string }
         if (note !== undefined) item.out.note = String(note).trim().slice(0, 500);
         // The old suggestion and decision were about the old facts.
         if (JSON.stringify(item.out) !== before) {
-          item.ai = null;
+          item.ai = item.ai2 = null;
           item.decision = null;
         }
       }

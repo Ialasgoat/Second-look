@@ -1,4 +1,4 @@
-import type { Item, Label } from "./types.ts";
+import type { Item, Label, Suggestion } from "./types.ts";
 
 export type Status = "not_entered" | "cant_compare" | "better" | "worse" | "check_note" | "same";
 
@@ -33,8 +33,21 @@ export const allowedLabels = (s: Status): Label[] =>
 
 export const needsDecision = (item: Item) => needsAi(compare(item)) && !item.decision?.label;
 
-/** Safe to accept in bulk: the AI is sure and its answer passed every check. */
-export const isConfident = (item: Item) => !!item.ai && item.ai.sure && item.ai.problems.length === 0;
+export const opinions = (item: Pick<Item, "ai" | "ai2">): Suggestion[] => [item.ai, item.ai2].filter((x) => !!x) as Suggestion[];
+
+export type Verdict = "none" | "one" | "failed" | "disagree" | "unsure" | "agree";
+
+/** Compares two separate opinions. Anything short of a clean match goes to a person. */
+export function verdict(list: Suggestion[]): Verdict {
+  if (!list.length) return "none";
+  if (list.some((o) => o.problems.length)) return "failed";
+  if (list.length === 1) return "one";
+  if (list[0].label !== list[1].label) return "disagree";
+  return list.every((o) => o.sure) ? "agree" : "unsure";
+}
+
+/** Safe to accept in bulk: both AIs are sure, both passed every check, and they agree. */
+export const isConfident = (item: Item) => verdict(opinions(item)) === "agree";
 
 export function byRoom<T extends { room: string }>(items: T[]): [string, T[]][] {
   const rooms = new Map<string, T[]>();

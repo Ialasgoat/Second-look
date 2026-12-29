@@ -1,4 +1,4 @@
-import { ageAtMoveOut, byRoom, compare, isUnsafe, needsAi, needsDecision, whyNotCompared } from "./compare.ts";
+import { ageAtMoveOut, byRoom, compare, isUnsafe, needsAi, needsDecision, opinions, whyNotCompared } from "./compare.ts";
 import { LABEL_TEXT, RATING_TEXT, type Inspection, type Item } from "./types.ts";
 
 const esc = (s: string) =>
@@ -29,9 +29,9 @@ export function reportHtml(s: Inspection, photo: (name: string) => string | null
   const by = (st: string) => s.items.filter((i) => compare(i) === st);
 
   // Show the AI's wording only when the manager kept its label.
-  const kept = (i: Item) => !!i.ai && !i.ai.problems.length && i.decision?.label === i.ai.label;
+  const kept = (i: Item) => opinions(i).find((o) => !o.problems.length && o.label === i.decision?.label);
   /** The manager's own note replaces the AI's next step in the to-do lists. */
-  const step = (i: Item) => i.decision?.note || (kept(i) ? i.ai!.nextStep : "");
+  const step = (i: Item) => i.decision?.note || (kept(i)?.nextStep ?? "");
 
   const unsafe = s.items.filter(isUnsafe);
   const upkeep = labelled("maintenance")
@@ -55,7 +55,7 @@ export function reportHtml(s: Inspection, photo: (name: string) => string | null
     if (needsAi(st)) {
       const l = i.decision?.label;
       tag = l ? `<b class="tag ${l}">${LABEL_TEXT[l]}</b>` : `<b class="tag open">Not decided</b>`;
-      if (kept(i)) why = i.ai!.reason;
+      why = kept(i)?.reason ?? "";
     } else if (st === "better") tag = `<b class="tag better">Better</b>`;
     else if (st === "cant_compare") {
       tag = `<b class="tag open">Can't compare</b>`;
