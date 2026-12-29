@@ -1,4 +1,4 @@
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Compare an apartment at move-in and move-out",
   icons: { icon: "data:," },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b1a3a" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1b1b1a" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

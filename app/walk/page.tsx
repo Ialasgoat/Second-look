@@ -22,9 +22,11 @@ export default function Walk() {
     return (
       <main className="phone">
         <div className="head">
-          <h1 className="lead">Move-out</h1>
-          <p className="soft">{s.unit && `Apartment ${s.unit}. `}<span className="figure"><span className="num">{done}</span> of {s.items.length} items done.</span></p>
-          <progress value={done} max={s.items.length} aria-label="Items done" />
+          <div>
+            <h1 className="lead">Move-out</h1>
+            <p className="soft">{s.unit && `Apartment ${s.unit}. `}<span className="figure"><span className="num">{done}</span> of {s.items.length} items done.</span></p>
+            <progress value={done} max={s.items.length} aria-label="Items done" />
+          </div>
         </div>
         <ErrorBar text={error} />
         <ul className="rooms">
