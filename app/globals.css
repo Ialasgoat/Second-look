@@ -90,11 +90,13 @@ a { color: var(--ink); text-decoration: underline 2px var(--accent); text-underl
 .start p { font: 400 var(--t-20); line-height: 32px; color: var(--soft); max-width: 640px; margin-bottom: 32px; }
 .phone { max-width: 464px; margin: auto; padding: 16px 16px 48px; min-height: 100vh; }
 
-.head { display: flex; justify-content: space-between; align-items: center; gap: 32px; margin-bottom: 24px; padding: 40px; border-radius: var(--r-lg); background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; box-shadow: var(--shadow-lg); }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 32px; margin: -32px 0 40px; padding: 56px 0 64px; color: #fff;
+  /* Full-bleed: paints edge to edge without widening the page, so nothing scrolls sideways. */
+  border-image: linear-gradient(var(--navy), var(--navy-2)) fill 0 / 0 / 1px 100vw 0; }
 .head > div { min-width: 0; }
 .head p { margin: 0; }
 .head .soft { color: var(--on-navy); max-width: 560px; }
-.phone .head { display: block; padding: 24px; }
+.phone .head { display: block; margin: -16px 0 24px; padding: 32px 0 40px; }
 
 .row { display: flex; gap: 16px; flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
@@ -220,7 +222,7 @@ mark { background: var(--accent-tint); color: inherit; text-decoration: underlin
   .start h1 { font: 800 var(--t-32); }
   .start p { font: 400 var(--t-16); }
   .head, .panel { flex-direction: column; align-items: stretch; }
-  .head { gap: 24px; padding: 24px; }
+  .head { gap: 24px; margin: -16px 0 24px; padding: 32px 0 40px; }
   .panel { padding: 16px; gap: 16px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 16px; }
   .stats .main { grid-column: 1 / -1; }
