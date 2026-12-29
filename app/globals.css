@@ -284,6 +284,32 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
 .undo button:first-of-type:not(:last-of-type) { background: #fff; color: var(--ink); }
 .undo :focus-visible, .viewer :focus-visible { outline-color: #fff; }
 
+/* Review sections: a bubble with a summary that opens to show its cards */
+.bubble-box { margin: 16px 0; border-radius: var(--r-lg); background: var(--glass); box-shadow: var(--shadow); }
+.bubble-top { position: relative; padding: 24px 72px 24px 24px; border-radius: var(--r-lg); }
+.bubble-top h2 { margin: 0 0 4px; font: 700 var(--t-24); letter-spacing: -.025em; }
+.bubble-top button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; outline: 0; }
+/* The whole top of the bubble is the button. */
+.bubble-top button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.bubble-top:has(button:focus-visible) { outline: 3px solid var(--klein); outline-offset: 3px; }
+.bubble-top button::after { content: ""; position: absolute; right: 32px; top: 50%; width: 10px; height: 10px; margin-top: -8px; border: solid; border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .42s cubic-bezier(.22, 1, .36, 1), translate .42s cubic-bezier(.22, 1, .36, 1); }
+.bubble-top button[aria-expanded=true]::after { rotate: 225deg; translate: 0 5px; }
+.bubble-top p { margin: 0; }
+.bubble-top .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.flag.plain { background: var(--graphite); color: #fff; }
+.flag.tint.wear { background: #d3e8ea; color: #084c54; }
+.flag.tint.damage { background: #fbe0dd; color: #8c2118; }
+.flag.tint.maintenance { background: #fdecc8; color: #6d4300; }
+.flag.tint.none { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--graphite); }
+.bubble-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .42s cubic-bezier(.22, 1, .36, 1), visibility .42s; }
+[data-open] > .bubble-body { grid-template-rows: 1fr; visibility: visible; }
+.bubble-body > div { min-height: 0; overflow: hidden; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.bubble-in { padding: 8px; background: rgb(27 27 26 / .08); opacity: 0; transition: opacity .3s; }
+[data-open] > .bubble-body .bubble-in { opacity: 1; }
+.bubble-in > .soft { margin: 8px 16px 16px; }
+.bubble-in > .card, .bubble-in > .rest { margin: 0 0 8px; }
+.bubble-in > :last-child { margin-bottom: 0; }
+
 /* Photo viewer */
 .zoom { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: zoom-in; }
 .zoom svg { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: rgb(27 27 26 / .72); fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -330,6 +356,10 @@ mark { background: var(--klein-tint); color: inherit; text-decoration: underline
   .list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .list li { padding: 16px; }
   .card, .rest { padding: 16px; }
+  .bubble-top { padding: 16px 48px 16px 16px; }
+  .bubble-top button::after { right: 20px; }
+  .bubble-in { padding: 4px; }
+  .bubble-in > .soft { margin: 8px 12px 12px; }
   .verdict { padding: 8px; }
   .verdict > .soft, .verdict > .field { padding: 0 8px; }
   .move { gap: 4px; }

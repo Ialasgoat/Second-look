@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { send, useInspection } from "@/components/client";
 import { ErrorBar, NoRecord, Photo, Rating } from "@/components/ui";
 import { ageAtMoveOut, allowedLabels, compare, isConfident, isUnsafe, needsAi, needsDecision, whyNotCompared } from "@/lib/compare";
@@ -72,11 +72,10 @@ export default function Review() {
       )}
       {changedByPerson.length > 0 && <p className="soft">You changed {changedByPerson.length} of the AI's suggestions.</p>}
 
-      {noted.length > 0 && <section><h2>Same rating, but the note is new</h2><p className="soft">Comparing ratings alone would miss these.</p>{cards(noted)}</section>}
-      {worse.length > 0 && <section><h2>Got worse</h2>{cards(worse)}</section>}
+      {noted.length > 0 && <Bubble title="Same rating, but the note is new" items={noted}><p className="soft">Comparing ratings alone would miss these.</p>{cards(noted)}</Bubble>}
+      {worse.length > 0 && <Bubble title="Got worse" items={worse}>{cards(worse)}</Bubble>}
       {of("cant_compare").length > 0 && (
-        <section>
-          <h2>Can't be compared</h2>
+        <Bubble title="Can't be compared" items={of("cant_compare")}>
           <p className="soft">A rating is missing, so there's no label. The notes are kept for you to follow up.</p>
           {of("cant_compare").map((i) => (
             <article className="card" key={i.id}>
@@ -84,12 +83,49 @@ export default function Review() {
               <NoteField item={i} save={(n) => decide(i, null, n)} />
             </article>
           ))}
-        </section>
+        </Bubble>
       )}
-      {of("better").length > 0 && <section><h2>Got better</h2>{of("better").map((i) => <article className="card" key={i.id}><CardHead item={i} /><Notes item={i} s={s} /></article>)}</section>}
-      {of("same").length > 0 && <section><h2>No change</h2><p className="rest">{of("same").map((i) => `${i.check} (${i.room.toLowerCase()})`).join(", ")}</p></section>}
+      {of("better").length > 0 && <Bubble title="Got better" items={of("better")}>{of("better").map((i) => <article className="card" key={i.id}><CardHead item={i} /><Notes item={i} s={s} /></article>)}</Bubble>}
+      {of("same").length > 0 && <Bubble title="No change" items={of("same")}><p className="rest">{of("same").map((i) => `${i.check} (${i.room.toLowerCase()})`).join(", ")}</p></Bubble>}
       <Undo item={changed || null} last={last} undo={undo} close={() => setLast(null)} />
     </main>
+  );
+}
+
+/** Bubbles left open stay open when you come back from another page. */
+const opened = new Set<string>();
+
+/** A section as one bubble: what's inside at a glance, and the cards once opened. */
+function Bubble({ title, items, children }: { title: string; items: Item[]; children: ReactNode }) {
+  const [open, setOpen] = useState(() => opened.has(title));
+  const id = useId();
+  const toggle = () => {
+    if (open) opened.delete(title);
+    else opened.add(title);
+    setOpen(!open);
+  };
+  const names = [...new Set(items.map((i) => i.check.split(",")[0]))];
+  const unsafe = items.filter(isUnsafe).length;
+  const waiting = items.filter(needsDecision).length;
+  const labels = (Object.keys(LABEL_TEXT) as Label[])
+    .map((l) => [l, items.filter((i) => needsAi(compare(i)) && i.decision?.label === l).length] as const)
+    .filter(([, n]) => n > 0);
+  return (
+    <section className="bubble-box" data-open={open || undefined}>
+      <div className="bubble-top">
+        <h2><button aria-expanded={open} aria-controls={id} aria-describedby={`${id}-about`} onClick={toggle}>{title}</button></h2>
+        <div id={`${id}-about`}>
+          <p className="soft">{names.slice(0, 3).join(", ")}{names.length > 3 && ", and more"}</p>
+          <p className="pills">
+            <span className="flag plain">{items.length} item{items.length === 1 ? "" : "s"}</span>{" "}
+            {unsafe > 0 && <><span className="flag bad">{unsafe} unsafe</span>{" "}</>}
+            {waiting > 0 && <><span className="flag">{waiting} to decide</span>{" "}</>}
+            {labels.map(([l, n]) => <span key={l}><span className={`flag tint ${l}`}>{n} {LABEL_TEXT[l].toLowerCase()}</span>{" "}</span>)}
+          </p>
+        </div>
+      </div>
+      <div className="bubble-body" id={id} inert={!open}><div><div className="bubble-in">{children}</div></div></div>
+    </section>
   );
 }
 
