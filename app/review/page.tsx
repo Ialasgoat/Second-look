@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { send, useInspection } from "@/components/client";
+import { send, useInspection, useSavedText } from "@/components/client";
 import { ErrorBar, NoRecord, Photo, Rating } from "@/components/ui";
 import { ageAtMoveOut, allowedLabels, compare, isConfident, isUnsafe, needsAi, needsDecision, opinions, verdict, whyNotCompared } from "@/lib/compare";
 import { LABEL_TEXT, type Inspection, type Item, type Label, type Suggestion } from "@/lib/types";
@@ -201,11 +201,10 @@ function Pair({ item: i }: { item: Item }) {
 }
 
 function NoteField({ item: i, save }: { item: Item; save: (note: string) => void }) {
-  const [text, setText] = useState(i.decision?.note ?? "");
-  useEffect(() => setText(i.decision?.note ?? ""), [i.decision?.note]);
+  const box = useSavedText(i.decision?.note ?? "", save);
   return (
     <label className="field">Your note for the report (optional)
-      <input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (i.decision?.note ?? "") && save(text)} />
+      <input maxLength={500} {...box} />
     </label>
   );
 }

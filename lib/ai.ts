@@ -279,6 +279,7 @@ async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: str
   }
 
   if (redo.length) {
+    // If the second try can't get through, keep the first answers. Failed ones stay marked for the manager.
     const second = await ask(
         `${FORMAT}\n\nYour last answer for these items failed a check. Fix the problem listed.\n${JSON.stringify(
           redo.map((r) => ({ ...describe(r.item, dates), failed_check: r.problems })),
@@ -286,12 +287,16 @@ async function labelBatch(items: AiItem[], dates: { moveIn: string; moveOut: str
           1,
         )}`,
       slot,
-    );
-    const again = parseAnswers(second.text);
+    ).catch((e) => {
+      if (!(e instanceof AiError)) throw e;
+      console.log(`Second try didn't get through: ${e.message}`);
+      return null;
+    });
+    const again = second ? parseAnswers(second.text) : [];
     for (const { item, problems } of redo) {
       const a = again.find((x) => x.id === item.id) ?? first.find((x) => x.id === item.id);
       if (!a) continue; // still no answer: the item stays unlabelled for the manager
-      accept(a, item, again.includes(a) ? problemsWith(a, item) : problems, true, again.includes(a) ? second.model : reply.model);
+      accept(a, item, again.includes(a) ? problemsWith(a, item) : problems, !!second, again.includes(a) ? second!.model : reply.model);
     }
   }
   return done;

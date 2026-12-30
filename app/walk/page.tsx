@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { send, useInspection } from "@/components/client";
+import { send, useInspection, useSavedText } from "@/components/client";
 import { ErrorBar, NoRecord, Photo, PhotoButton, Rating, smoothly } from "@/components/ui";
 import { byRoom, compare } from "@/lib/compare";
 import { RATING_TEXT, type Item } from "@/lib/types";
+
+/** The room is kept in the address, so Back returns to the room list. */
+const roomInAddress = () => new URLSearchParams(location.search).get("room");
 
 const isDone = (i: Item) => compare(i) !== "not_entered";
 
@@ -12,7 +15,16 @@ export default function Walk() {
   const { inspection: s, ready, error, busy, act, uploadPhoto } = useInspection();
   const [room, setRoom] = useState<string | null>(null);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [room]);
-  const enter = (r: string | null) => smoothly(() => setRoom(r));
+  const enter = (r: string | null) => smoothly(() => {
+    window.history.pushState(null, "", r ? `/walk?room=${encodeURIComponent(r)}` : "/walk");
+    setRoom(r);
+  });
+  useEffect(() => {
+    const read = () => { if (location.pathname === "/walk") setRoom(roomInAddress()); };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
 
   if (!ready) return <main className="phone" />;
   if (!s) return <NoRecord />;
@@ -87,8 +99,8 @@ function Entry({ item: i, save, onFile, photoBusy }: {
   onFile: (f: File) => void;
   photoBusy: boolean;
 }) {
-  const [note, setNote] = useState(i.out.note);
-  useEffect(() => setNote(i.out.note), [i.out.note]);
+  const box = useSavedText(i.out.note, (note) => save({ note }));
+  const note = box.value;
   const shots = [{ name: i.in.photo, alt: "Move-in photo" }, { name: i.out.photo, alt: "Move-out photo" }];
   return (
     <section className={`entry${isDone(i) ? " done" : ""}`} aria-label={i.check}>
@@ -106,7 +118,7 @@ function Entry({ item: i, save, onFile, photoBusy }: {
 
       <label className="field">
         {i.out.notChecked ? "Why not?" : "What do you see now?"}
-        <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== i.out.note && save({ note })} />
+        <textarea rows={2} maxLength={500} {...box} />
       </label>
 
       <div className="pair">

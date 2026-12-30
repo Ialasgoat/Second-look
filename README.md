@@ -52,7 +52,7 @@ If a rating is missing, the tool says the item can't be compared and gives no la
 ## What's made up and what doesn't work yet
 
 - The apartment, tenant, results and 15 test items are made up.
-- The "before" photos are real and were taken at home. The "after" photos are the same shots, edited to show damage that matches the sample notes. The floor is tile, standing in for laminate.
+- The "before" photos are real and were taken at home. The "after" photos are the same shots, edited to show damage that matches the sample notes. They were edited with AI tools (Gemini and Claude). The bedroom door has no move-in photo on purpose, to show that case. The floor is tile, standing in for laminate.
 - "Fill the rest from the Excel file" is a demo shortcut. It copies the Move-out tab into items nobody has entered.
 - The AI reads notes, ratings and ages. It doesn't look at photos.
 - It handles one apartment at a time, and has no sign-in or offline mode.
